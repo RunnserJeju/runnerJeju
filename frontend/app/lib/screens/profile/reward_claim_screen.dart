@@ -96,7 +96,7 @@ class _CodeBox extends StatelessWidget {
     return Container(
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: AppRadius.lg,
         border: Border.all(color: AppColors.lineSoft),
       ),
       padding: const EdgeInsets.fromLTRB(18, 14, 10, 14),
@@ -154,7 +154,7 @@ class _Steps extends StatelessWidget {
     return Container(
       decoration: BoxDecoration(
         color: AppColors.accent.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: AppRadius.lg,
       ),
       padding: const EdgeInsets.all(16),
       child: Column(
@@ -223,7 +223,7 @@ class _Line extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: 4),
       child: Text(
         '· $text',
-        style: const TextStyle(fontSize: 12, color: AppColors.textSubtle),
+        style: AppText.smallSubtle,
       ),
     );
   }

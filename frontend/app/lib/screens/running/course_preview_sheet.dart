@@ -84,7 +84,7 @@ class CoursePreviewSheet extends StatelessWidget {
       builder: (context, scrollController) => DecoratedBox(
         decoration: const BoxDecoration(
           color: Colors.white,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+          borderRadius: AppRadius.sheetTop,
           boxShadow: [
             BoxShadow(
               color: Colors.black12,
@@ -336,12 +336,7 @@ class _Header extends StatelessWidget {
                       course.name,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 20,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: -0.5,
-                        color: AppColors.ink,
-                      ),
+                      style: AppText.screenTitle,
                     ),
                   ),
                   if (course.isCompletedByMe) ...[
@@ -359,10 +354,7 @@ class _Header extends StatelessWidget {
                 course.address,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontSize: 13,
-                  color: AppColors.textSubtle,
-                ),
+                style: AppText.captionSubtle,
               ),
             ],
           ),
@@ -486,7 +478,7 @@ class _ActionTile extends StatelessWidget {
       message: tooltip,
       child: Material(
         color: AppColors.paper,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: AppRadius.lg,
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: isBusy ? null : onTap,

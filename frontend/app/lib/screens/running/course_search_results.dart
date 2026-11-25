@@ -125,21 +125,14 @@ class _ResultTile extends StatelessWidget {
                     course.name,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.ink,
-                    ),
+                    style: AppText.label,
                   ),
                   const SizedBox(height: 2),
                   Text(
                     '${course.distanceKmLabel}km · ${course.address}',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 12,
-                      color: AppColors.textSubtle,
-                    ),
+                    style: AppText.smallSubtle,
                   ),
                 ],
               ),

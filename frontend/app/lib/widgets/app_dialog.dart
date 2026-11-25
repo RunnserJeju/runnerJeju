@@ -91,7 +91,7 @@ class AppDialogActions extends StatelessWidget {
     fontWeight: FontWeight.w700,
   );
   static final _shape = RoundedRectangleBorder(
-    borderRadius: BorderRadius.circular(12),
+    borderRadius: AppRadius.md,
   );
 
   @override

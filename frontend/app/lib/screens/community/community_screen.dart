@@ -204,7 +204,7 @@ class _EventCard extends StatelessWidget {
 
     return Material(
       color: Colors.white,
-      borderRadius: BorderRadius.circular(20),
+      borderRadius: AppRadius.xl,
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
@@ -232,12 +232,7 @@ class _EventCard extends StatelessWidget {
                     event.title,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: -0.4,
-                      color: AppColors.ink,
-                    ),
+                    style: AppText.sectionTitle,
                   ),
                   const SizedBox(height: 6),
                   Text(

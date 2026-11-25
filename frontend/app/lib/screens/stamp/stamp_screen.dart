@@ -349,7 +349,7 @@ class _StampCard extends StatelessWidget {
 
     return Material(
       color: Colors.white,
-      borderRadius: BorderRadius.circular(16),
+      borderRadius: AppRadius.lg,
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,

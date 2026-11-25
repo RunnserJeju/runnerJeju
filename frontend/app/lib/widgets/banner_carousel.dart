@@ -113,7 +113,7 @@ class _BannerCarouselState extends State<BannerCarousel> {
                         color: i == _page
                             ? Colors.white
                             : Colors.white.withValues(alpha: 0.4),
-                        borderRadius: BorderRadius.circular(999),
+                        borderRadius: AppRadius.pill,
                       ),
                     ),
                 ],

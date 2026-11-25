@@ -237,7 +237,7 @@ class _InfoRow extends StatelessWidget {
             width: 72,
             child: Text(
               label,
-              style: const TextStyle(fontSize: 14, color: AppColors.textSubtle),
+              style: AppText.bodySubtle,
             ),
           ),
           Expanded(

@@ -173,7 +173,7 @@ class _CouponUseScreenState extends State<CouponUseScreen> {
           Text(
             _pin.text.length < _pinLength ? '쿠폰 번호 4자리를 입력해 주세요' : '',
             textAlign: TextAlign.center,
-            style: const TextStyle(fontSize: 13, color: AppColors.textSubtle),
+            style: AppText.captionSubtle,
           ),
         ],
       ),

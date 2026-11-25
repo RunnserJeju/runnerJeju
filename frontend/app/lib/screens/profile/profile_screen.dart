@@ -196,10 +196,7 @@ class _ProfileCard extends StatelessWidget {
                         email,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 13,
-                          color: AppColors.textSubtle,
-                        ),
+                        style: AppText.captionSubtle,
                       ),
                     ],
                     if (joined != null) ...[
@@ -297,7 +294,7 @@ class _PushOffNotice extends StatelessWidget {
                 ),
               ],
             ),
-            style: const TextStyle(fontSize: 13, color: AppColors.textSubtle),
+            style: AppText.captionSubtle,
           ),
         );
       },

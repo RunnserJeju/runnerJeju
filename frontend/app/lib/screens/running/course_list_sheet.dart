@@ -139,7 +139,7 @@ class _CourseListSheetState extends State<CourseListSheet> {
           builder: (context, scrollController) => DecoratedBox(
             decoration: const BoxDecoration(
               color: Colors.white,
-              borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+              borderRadius: AppRadius.sheetTop,
               boxShadow: [
                 BoxShadow(
                   color: Colors.black12,
@@ -251,12 +251,7 @@ class _Header extends StatelessWidget {
         children: [
           Text(
             title,
-            style: const TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.w800,
-              letterSpacing: -0.4,
-              color: AppColors.ink,
-            ),
+            style: AppText.sectionTitle,
           ),
           const SizedBox(width: 8),
           Text(
@@ -295,17 +290,13 @@ class _Empty extends StatelessWidget {
         Text(
           title,
           textAlign: TextAlign.center,
-          style: const TextStyle(
-            fontSize: 15,
-            fontWeight: FontWeight.w700,
-            color: AppColors.ink,
-          ),
+          style: AppText.itemTitle,
         ),
         const SizedBox(height: 4),
         Text(
           message,
           textAlign: TextAlign.center,
-          style: const TextStyle(fontSize: 13, color: AppColors.textSubtle),
+          style: AppText.captionSubtle,
         ),
         if (action != null) ...[const SizedBox(height: 20), action!],
       ],

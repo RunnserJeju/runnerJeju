@@ -34,7 +34,7 @@ class ImageGallery extends StatelessWidget {
                 for (final (index, url) in urls.indexed) ...[
                   if (index > 0) const SizedBox(width: 8),
                   ClipRRect(
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: AppRadius.md,
                     child: CachedNetworkImage(
                       imageUrl: url,
                       height: height,

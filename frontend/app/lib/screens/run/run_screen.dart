@@ -413,10 +413,10 @@ class _FollowButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return Material(
       color: Colors.black.withValues(alpha: 0.6),
-      borderRadius: BorderRadius.circular(999),
+      borderRadius: AppRadius.pill,
       child: InkWell(
         onTap: onPressed,
-        borderRadius: BorderRadius.circular(999),
+        borderRadius: AppRadius.pill,
         child: const Padding(
           padding: EdgeInsets.symmetric(horizontal: 18, vertical: 12),
           child: Row(
@@ -455,7 +455,7 @@ class _TopBar extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
         decoration: BoxDecoration(
           color: Colors.white,
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: AppRadius.lg,
         ),
         child: Row(
           children: [
@@ -479,7 +479,7 @@ class _TopBar extends StatelessWidget {
                       children: [
                         Expanded(
                           child: ClipRRect(
-                            borderRadius: BorderRadius.circular(999),
+                            borderRadius: AppRadius.pill,
                             child: LinearProgressIndicator(
                               value: progress,
                               minHeight: 6,

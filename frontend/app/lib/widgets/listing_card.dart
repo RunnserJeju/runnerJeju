@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../theme/app_theme.dart';
+
 /// 목록 카드의 공통 틀: 왼쪽 정사각 썸네일 + 제목 줄 + 한 줄 부제 + 바닥 한 줄.
 ///
 /// 코스 목록([CourseCard])과 협력업체 목록([PartnerCard])이 같은 틀을 써서 두 목록이
@@ -52,7 +54,7 @@ class ListingCard extends StatelessWidget {
             child: Row(
               children: [
                 ClipRRect(
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: AppRadius.md,
                   child: SizedBox.square(dimension: thumbnailSize, child: thumbnail),
                 ),
                 const SizedBox(width: 14),

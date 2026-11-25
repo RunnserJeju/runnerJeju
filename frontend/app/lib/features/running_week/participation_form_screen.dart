@@ -143,7 +143,7 @@ class _ParticipationFormScreenState extends State<ParticipationFormScreen> {
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
                 color: AppColors.paper,
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: AppRadius.md,
               ),
               child: const Text(
                 _consentText,
@@ -185,11 +185,7 @@ class _ParticipationFormScreenState extends State<ParticipationFormScreen> {
     padding: const EdgeInsets.only(top: 18, bottom: 8),
     child: Text(
       text,
-      style: const TextStyle(
-        fontSize: 14,
-        fontWeight: FontWeight.w700,
-        color: AppColors.ink,
-      ),
+      style: AppText.label,
     ),
   );
 }

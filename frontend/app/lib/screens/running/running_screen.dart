@@ -1209,7 +1209,7 @@ class _SearchField extends StatelessWidget {
       color: Colors.white,
       elevation: 3,
       shadowColor: Colors.black26,
-      borderRadius: BorderRadius.circular(999),
+      borderRadius: AppRadius.pill,
       child: TextField(
         controller: controller,
         focusNode: focusNode,
@@ -1335,10 +1335,10 @@ class _ActionChip extends StatelessWidget {
       color: active ? AppColors.ink : Colors.white,
       elevation: 2,
       shadowColor: Colors.black26,
-      borderRadius: BorderRadius.circular(999),
+      borderRadius: AppRadius.pill,
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(999),
+        borderRadius: AppRadius.pill,
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
           child: Row(
@@ -1415,10 +1415,10 @@ class _StatusPill extends StatelessWidget {
       color: Colors.white,
       elevation: 2,
       shadowColor: Colors.black26,
-      borderRadius: BorderRadius.circular(999),
+      borderRadius: AppRadius.pill,
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(999),
+        borderRadius: AppRadius.pill,
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
           child: Row(

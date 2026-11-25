@@ -196,11 +196,11 @@ class _ExternalCertScreenState extends State<ExternalCertScreen> {
               vertical: 17,
             ),
             enabledBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(16),
+              borderRadius: AppRadius.lg,
               borderSide: const BorderSide(color: _fieldLine),
             ),
             focusedBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(16),
+              borderRadius: AppRadius.lg,
               borderSide: const BorderSide(color: _ink),
             ),
           ),
@@ -296,7 +296,7 @@ class _ExternalCertScreenState extends State<ExternalCertScreen> {
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
               decoration: BoxDecoration(
                 color: _greenSoft,
-                borderRadius: BorderRadius.circular(16),
+                borderRadius: AppRadius.lg,
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -369,7 +369,7 @@ class _ExternalCertScreenState extends State<ExternalCertScreen> {
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
                 color: _card,
-                borderRadius: BorderRadius.circular(16),
+                borderRadius: AppRadius.lg,
               ),
               child: const Column(
                 children: [
@@ -419,7 +419,7 @@ class _ExternalCertScreenState extends State<ExternalCertScreen> {
               padding: const EdgeInsets.fromLTRB(16, 18, 16, 20),
               decoration: BoxDecoration(
                 color: _card,
-                borderRadius: BorderRadius.circular(16),
+                borderRadius: AppRadius.lg,
               ),
               child: _MatchRate(
                 percent: result.matchPercent,
@@ -471,7 +471,7 @@ class _ExternalCertScreenState extends State<ExternalCertScreen> {
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
                 color: _card,
-                borderRadius: BorderRadius.circular(16),
+                borderRadius: AppRadius.lg,
               ),
               child: const Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -633,7 +633,7 @@ class _CourseCard extends StatelessWidget {
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: _card,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: AppRadius.lg,
       ),
       child: Column(
         children: [
@@ -746,7 +746,7 @@ class _RuleCard extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(16, 10, 16, 16),
       decoration: BoxDecoration(
         color: _card,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: AppRadius.lg,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
