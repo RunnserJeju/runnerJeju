@@ -70,12 +70,10 @@ class _StampScreenState extends State<StampScreen> {
     showDialog<void>(
       context: context,
       builder: (dialogContext) => Dialog(
-        backgroundColor: Colors.white,
         // 화면 폭의 약 3분의 2(좌우 48 여백을 뺀 폭의 2/3).
         insetPadding: EdgeInsets.symmetric(
           horizontal: (MediaQuery.sizeOf(dialogContext).width + 192) / 6,
         ),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         child: Stack(
           children: [
             // Stack 안이라 폭이 내용만큼 줄어든다. 팝업 폭을 꽉 채워 가운데에 놓는다.

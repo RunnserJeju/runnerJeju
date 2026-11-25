@@ -29,11 +29,9 @@ class AppDialog extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // 바탕색·모서리는 테마(app_theme.dart의 dialogTheme)가 정한다.
     return Dialog(
-      backgroundColor: Colors.white,
-      surfaceTintColor: Colors.transparent,
       insetPadding: const EdgeInsets.symmetric(horizontal: 40, vertical: 24),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
       child: Padding(
         padding: const EdgeInsets.fromLTRB(20, 28, 20, 20),
         child: Column(
@@ -43,22 +41,14 @@ class AppDialog extends StatelessWidget {
             Text(
               title,
               textAlign: TextAlign.center,
-              style: const TextStyle(
-                fontSize: 17,
-                fontWeight: FontWeight.w800,
-                color: AppColors.ink,
-              ),
+              style: DialogTheme.of(context).titleTextStyle,
             ),
             if (message case final message?) ...[
               const SizedBox(height: 8),
               Text(
                 message,
                 textAlign: TextAlign.center,
-                style: const TextStyle(
-                  fontSize: 14,
-                  height: 1.5,
-                  color: AppColors.textSubtle,
-                ),
+                style: DialogTheme.of(context).contentTextStyle,
               ),
             ],
             if (content case final content?) ...[
