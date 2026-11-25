@@ -16,6 +16,7 @@ import '../../test/simulation_launcher.dart';
 import '../../theme/app_theme.dart';
 import '../../utils/formatters.dart';
 import '../../utils/transient_messenger.dart';
+import '../../widgets/app_dialog.dart';
 import '../../widgets/metric_tile.dart';
 import '../../widgets/run_map_view.dart';
 import 'run_result_screen.dart';
@@ -192,51 +193,17 @@ class _RunScreenState extends State<RunScreen> {
     _showPermissionSheet(availability);
   }
 
-  static const _dialogButtonText = TextStyle(
-    fontSize: 14,
-    fontWeight: FontWeight.w700,
-  );
-  static const _dialogButtonPadding = EdgeInsets.symmetric(horizontal: 8);
-
   /// Android에서 알림이 꺼져 있으면 잠금화면 러닝 표시가 안 보인다. 시작 전에 이유를
   /// 알리고 한 번만 더 묻는다 — 답과 상관없이 러닝은 시작한다.
   Future<void> _askNotificationPermission() async {
     final push = Services.instance.push;
     if (!await push.takeRunPermissionAsk() || !mounted) return;
-    final allow = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('알림 권한'),
-        content: const Text('잠금화면에 러닝 상태를 보여드리기 위해 알림 권한이 필요해요.'),
-        actions: [
-          // 코스 화면의 확인 창(running_screen)과 같은 모양: 왼쪽 거절, 오른쪽 확인.
-          Row(
-            children: [
-              Expanded(
-                child: OutlinedButton(
-                  onPressed: () => Navigator.of(dialogContext).pop(false),
-                  style: OutlinedButton.styleFrom(
-                    textStyle: _dialogButtonText,
-                    padding: _dialogButtonPadding,
-                  ),
-                  child: const Text('나중에', maxLines: 1),
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: FilledButton(
-                  onPressed: () => Navigator.of(dialogContext).pop(true),
-                  style: FilledButton.styleFrom(
-                    textStyle: _dialogButtonText,
-                    padding: _dialogButtonPadding,
-                  ),
-                  child: const Text('허용', maxLines: 1),
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
+    final allow = await showConfirmDialog(
+      context,
+      title: '알림 권한',
+      message: '잠금화면에 러닝 상태를 보여드리기 위해 알림 권한이 필요해요.',
+      cancelLabel: '나중에',
+      confirmLabel: '허용',
     );
     if (allow == true) await push.requestPermissionAgain();
   }

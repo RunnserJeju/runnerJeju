@@ -5,6 +5,7 @@ import '../../exceptions/app_exception.dart';
 import '../../models/user.dart';
 import '../../services/service_locator.dart';
 import '../../theme/app_theme.dart';
+import '../../widgets/app_dialog.dart';
 import '../../utils/formatters.dart';
 import '../../widgets/async_view.dart';
 import '../../widgets/profile_avatar.dart';
@@ -111,27 +112,15 @@ class _MemberInfoScreenState extends State<MemberInfoScreen> {
   }
 
   Future<void> _withdraw() async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('정말 탈퇴할까요?'),
-        content: const Text(
+    final confirmed = await showConfirmDialog(
+      context,
+      title: '정말 탈퇴할까요?',
+      message:
           '계정 정보(이메일·닉네임·프로필)와 러닝 경로가 삭제되고, '
           '완주 스탬프와 찜 목록은 복구할 수 없어요.\n'
           '같은 계정으로 다시 로그인하면 새 계정으로 시작해요.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('취소'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            style: TextButton.styleFrom(foregroundColor: AppColors.danger),
-            child: const Text('탈퇴하기'),
-          ),
-        ],
-      ),
+      confirmLabel: '탈퇴하기',
+      destructive: true,
     );
     if (confirmed != true || !mounted) return;
 
@@ -309,8 +298,8 @@ class _NicknameDialogState extends State<_NicknameDialog> {
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
-      title: const Text('닉네임 바꾸기'),
+    return AppDialog(
+      title: '닉네임 바꾸기',
       content: Form(
         key: _formKey,
         child: TextFormField(
@@ -325,13 +314,12 @@ class _NicknameDialogState extends State<_NicknameDialog> {
               : null,
         ),
       ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: const Text('취소'),
-        ),
-        TextButton(onPressed: _submit, child: const Text('저장')),
-      ],
+      actions: AppDialogActions(
+        cancelLabel: '취소',
+        onCancel: () => Navigator.of(context).pop(),
+        confirmLabel: '저장',
+        onConfirm: _submit,
+      ),
     );
   }
 }
