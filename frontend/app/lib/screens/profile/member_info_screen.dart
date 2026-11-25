@@ -7,6 +7,7 @@ import '../../services/service_locator.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/app_dialog.dart';
 import '../../utils/formatters.dart';
+import '../../widgets/app_snack_bar.dart';
 import '../../widgets/async_view.dart';
 import '../../widgets/profile_avatar.dart';
 import '../auth/login_screen.dart';
@@ -82,9 +83,7 @@ class _MemberInfoScreenState extends State<MemberInfoScreen> {
       });
     } on AppException catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(e.message)));
+      showAppSnackBar(context, e.message);
     } finally {
       if (mounted) setState(() => _savingImage = false);
     }
@@ -105,9 +104,7 @@ class _MemberInfoScreenState extends State<MemberInfoScreen> {
       });
     } on AppException catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(e.message)));
+      showAppSnackBar(context, e.message);
     }
   }
 
@@ -130,9 +127,7 @@ class _MemberInfoScreenState extends State<MemberInfoScreen> {
       await Services.instance.push.stop();
     } on AppException catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(e.message)));
+      showAppSnackBar(context, e.message);
       return;
     }
     if (!mounted) return;

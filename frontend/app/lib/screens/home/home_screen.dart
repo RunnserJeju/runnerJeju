@@ -12,6 +12,7 @@ import '../../services/service_locator.dart';
 import '../../services/user_log_service.dart';
 import '../../theme/app_theme.dart';
 import '../../utils/formatters.dart';
+import '../../widgets/app_snack_bar.dart';
 import '../../widgets/banner_carousel.dart';
 import '../../widgets/course_recommend_card.dart';
 import '../../widgets/partner_card.dart';
@@ -609,11 +610,7 @@ Future<bool> showNoticeDetail(
                                       mode: LaunchMode.externalApplication,
                                     );
                                     if (!opened) {
-                                      messenger.showSnackBar(
-                                        const SnackBar(
-                                          content: Text('링크를 열지 못했어요.'),
-                                        ),
-                                      );
+                                      messenger.showMessage('링크를 열지 못했어요.');
                                     }
                                 }
                               },

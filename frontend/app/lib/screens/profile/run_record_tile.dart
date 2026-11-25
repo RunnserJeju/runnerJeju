@@ -4,6 +4,7 @@ import '../../exceptions/app_exception.dart';
 import '../../models/run_record.dart';
 import '../../services/service_locator.dart';
 import '../../utils/formatters.dart';
+import '../../widgets/app_snack_bar.dart';
 import '../run/run_detail_screen.dart';
 
 /// 기록 상세를 연다. 경로 없이 받은 기록(달력·미완주 목록)은 열기 전에 경로까지 다시 받는다.
@@ -15,9 +16,7 @@ Future<void> openRunDetail(BuildContext context, RunRecord record) async {
       full = await Services.instance.run.loadRecord(id);
     } on AppException catch (e) {
       if (!context.mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(e.message)));
+      showAppSnackBar(context, e.message);
       return;
     }
   }

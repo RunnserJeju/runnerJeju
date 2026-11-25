@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../widgets/app_snack_bar.dart';
+
 /// 짧은 안내(스낵바)를 겹치지 않게 하나씩만 띄운다.
 ///
 /// [ScaffoldMessenger]는 요청을 **큐에 쌓아** 하나가 사라지면 다음 것을 보여준다.
@@ -16,9 +18,7 @@ class TransientMessenger {
   void show(BuildContext context, String message) {
     if (_current != null) return;
 
-    final controller = ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(SnackBar(content: Text(message)));
+    final controller = ScaffoldMessenger.of(context).showMessage(message);
 
     _current = controller;
 

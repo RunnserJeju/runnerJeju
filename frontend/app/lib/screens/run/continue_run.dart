@@ -4,6 +4,7 @@ import '../../exceptions/app_exception.dart';
 import '../../models/run_record.dart';
 import '../../models/running_course.dart';
 import '../../services/service_locator.dart';
+import '../../widgets/app_snack_bar.dart';
 import 'run_screen.dart';
 
 /// [record]에 이어 달리는 러닝 화면을 연다. 마이페이지 미완주 기록과 결과 화면 팝업이 쓴다.
@@ -42,7 +43,7 @@ Future<void> openContinuationRun(
     course = await Services.instance.course.loadCourse(courseId);
   } on AppException catch (e) {
     navigator.pop();
-    messenger.showSnackBar(SnackBar(content: Text(e.message)));
+    messenger.showMessage(e.message);
     return;
   }
   navigator.pop();

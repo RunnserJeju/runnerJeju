@@ -9,6 +9,7 @@ import '../../models/running_course.dart';
 import '../../services/service_locator.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/app_dialog.dart';
+import '../../widgets/app_snack_bar.dart';
 import '../../widgets/course_thumbnail.dart';
 import '../../widgets/linked_text.dart';
 import '../profile/reward_claim_screen.dart';
@@ -81,9 +82,7 @@ class _ExternalCertScreenState extends State<ExternalCertScreen> {
     } on AppException catch (e) {
       if (!mounted) return;
       setState(() => _verifying = false);
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(e.message)));
+      showAppSnackBar(context, e.message);
     }
   }
 
@@ -103,9 +102,7 @@ class _ExternalCertScreenState extends State<ExternalCertScreen> {
       mode: LaunchMode.externalApplication,
     );
     if (!opened && mounted) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('카카오톡 채널을 열지 못했어요.')));
+      showAppSnackBar(context, '카카오톡 채널을 열지 못했어요.');
     }
   }
 

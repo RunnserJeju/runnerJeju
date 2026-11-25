@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../services/service_locator.dart';
+import '../../widgets/app_snack_bar.dart';
 import '../app_shell.dart';
 
 /// 최초 로그인 직후, 아직 닉네임이 없는 유저에게 딱 한 번 보여주는 화면.
@@ -41,7 +42,7 @@ class _NicknameSetupScreenState extends State<NicknameSetupScreen> {
       );
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e')));
+      showAppSnackBar(context, '$e');
     } finally {
       if (mounted) setState(() => _submitting = false);
     }

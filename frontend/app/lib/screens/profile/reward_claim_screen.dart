@@ -5,6 +5,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../models/coupon.dart';
 import '../../theme/app_theme.dart';
 import '../../utils/formatters.dart';
+import '../../widgets/app_snack_bar.dart';
 import '../../widgets/coupon_card.dart';
 
 /// 경품 쿠폰 수령 안내. 앱에서 사용 처리하지 않는다 — 카카오톡 채널 '제주러닝위크'에
@@ -25,18 +26,14 @@ class RewardClaimScreen extends StatelessWidget {
       mode: LaunchMode.externalApplication,
     );
     if (!opened && context.mounted) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('카카오톡 채널을 열지 못했어요.')));
+      showAppSnackBar(context, '카카오톡 채널을 열지 못했어요.');
     }
   }
 
   Future<void> _copyCode(BuildContext context) async {
     await Clipboard.setData(ClipboardData(text: coupon.code));
     if (context.mounted) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('쿠폰 코드를 복사했어요.')));
+      showAppSnackBar(context, '쿠폰 코드를 복사했어요.');
     }
   }
 

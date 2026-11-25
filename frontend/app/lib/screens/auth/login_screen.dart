@@ -10,6 +10,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../config/app_config.dart';
 import '../../services/service_locator.dart';
+import '../../widgets/app_snack_bar.dart';
 import '../app_shell.dart';
 import 'nickname_setup_screen.dart';
 
@@ -72,7 +73,7 @@ class _LoginScreenState extends State<LoginScreen> {
       );
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e')));
+      showAppSnackBar(context, '$e');
     } finally {
       if (mounted) setState(() => _loading = false);
     }
