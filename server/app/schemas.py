@@ -961,8 +961,12 @@ class AdminRunOut(BaseModel):
     # completed 완주 / pending 검증 중 / incomplete 미완주 / none 코스 없이 뛴 러닝
     completion: str
     match_rate: float | None  # 코스 경로 일치율 0~1. 검증 전이거나 코스 없이 뛰었으면 None
-    # 러닝 중 앱이 죽어 다음 실행 때 복구된 기록인지(run_recover 로그로 판정)
+    # 달리던 중 앱이 죽어 다음 실행 때 복구됐는지(run_recover 로그로 판정). 이어달리기는
+    # 한 구간이라도 그랬으면 True. 정지를 누른 뒤 죽은 것은 뺀다.
     app_killed: bool = False
+    # 그 러닝을 하던 앱(행동 로그에서 읽음). 행동 로그가 없던 옛 기록은 None
+    platform: str | None = None
+    app_version: str | None = None
     # 이어달리기로 나눠 뛴 구간(처음 뛴 것부터). 한 번에 뛴 기록이면 빈 리스트.
     segments: list["AdminRunSegmentOut"] = []
 
@@ -971,6 +975,7 @@ class AdminRunSegmentOut(BaseModel):
     started_at: datetime
     distance_km: float
     duration_sec: int
+    app_killed: bool = False  # 이 구간을 달리던 중 앱이 죽었는지
 
 
 class AdminRunListOut(BaseModel):

@@ -1157,8 +1157,11 @@ export interface AdminRun {
   completion: 'completed' | 'pending' | 'incomplete' | 'none'
   /** 코스 경로 일치율 0~1. 검증 전이거나 코스 없이 뛰었으면 null. */
   match_rate: number | null
-  /** 러닝 중 앱이 죽어 다음 실행 때 복구된 기록인지. */
+  /** 달리던 중 앱이 죽어 다음 실행 때 복구됐는지. 이어달리기는 한 구간이라도 그랬으면 true. */
   app_killed: boolean
+  /** 그 러닝을 하던 앱의 플랫폼·빌드 버전(예: '2.4.0+20'). 행동 로그가 없던 옛 기록은 null. */
+  platform: string | null
+  app_version: string | null
   /** 이어달리기로 나눠 뛴 구간(처음 뛴 것부터). 한 번에 뛴 기록이면 빈 배열. */
   segments: AdminRunSegment[]
 }
@@ -1167,6 +1170,8 @@ export interface AdminRunSegment {
   started_at: string
   distance_km: number
   duration_sec: number
+  /** 이 구간을 달리던 중 앱이 죽었는지. */
+  app_killed: boolean
 }
 
 /** 모든 회원의 러닝 기록. from/to는 KST 날짜(YYYY-MM-DD) 양끝 포함, 시작 시각 기준. */

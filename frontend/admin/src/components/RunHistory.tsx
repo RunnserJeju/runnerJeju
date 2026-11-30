@@ -48,11 +48,37 @@ function formatMatch(rate: number | null): ReactNode {
   return `경로 ${Math.floor(rate * 100 + 1e-6)}% 일치`
 }
 
+/** 결과에 '앱 종료' 꼬리표를 붙인다. */
+function withKilledTag(content: ReactNode, killed: boolean): ReactNode {
+  if (!killed) return content
+  return (
+    <span className="with-corner-tag">
+      {content}
+      <span className="corner-tag">앱 종료</span>
+    </span>
+  )
+}
+
+/** 이어달리기 횟수와, 그중 달리다 앱이 죽은 횟수(완주했어도 센다). */
+function continuationLabel(run: AdminRun): string {
+  const killed = run.segments.filter((s) => s.app_killed).length
+  const count = `이어달리기 ${run.segments.length - 1}회`
+  return killed > 0 ? `${count} · 앱 종료 ${killed}회` : count
+}
+
 /** 기록 한 건을 구간별로. 이어달리기가 없으면 전체가 1회이고, 완주 표시는 마지막 구간에 붙는다. */
 function RunDetail({ run, onClose }: { run: AdminRun; onClose: () => void }) {
   const segments = run.segments.length
     ? run.segments
-    : [{ started_at: run.started_at, distance_km: run.distance_km, duration_sec: run.duration_sec }]
+    : [
+        {
+          started_at: run.started_at,
+          distance_km: run.distance_km,
+          duration_sec: run.duration_sec,
+          // 이어달리기가 없으면 목록과 같이 미완주일 때만 표시한다.
+          app_killed: run.app_killed && run.completion === 'incomplete',
+        },
+      ]
   return (
     <Modal
       title={
@@ -86,7 +112,10 @@ function RunDetail({ run, onClose }: { run: AdminRun; onClose: () => void }) {
                 <td className="nowrap">{s.distance_km.toFixed(2)}km</td>
                 <td className="nowrap muted">{formatDuration(s.duration_sec)}</td>
                 <td className="nowrap">
-                  {last ? COMPLETION[run.completion] : <span className="muted">미완주</span>}
+                  {withKilledTag(
+                    last ? COMPLETION[run.completion] : COMPLETION.incomplete,
+                    s.app_killed,
+                  )}
                 </td>
               </tr>
             )
@@ -168,7 +197,7 @@ export default function RunHistory({ onUnauthorized }: Props) {
         [
           'run_id', 'started_at_kst', 'ended_at_kst', 'user_id', 'nickname', 'email',
           'course_id', 'course', 'distance_km', 'duration_sec', 'completion', 'match_rate',
-          'app_killed', 'segments',
+          'app_killed', 'segments', 'platform', 'app_version',
         ],
         all.map((r) => [
           r.id,
@@ -185,6 +214,8 @@ export default function RunHistory({ onUnauthorized }: Props) {
           r.match_rate,
           r.app_killed ? 1 : 0,
           Math.max(1, r.segments.length),
+          r.platform,
+          r.app_version,
         ]),
       )
     } catch (err) {
@@ -306,6 +337,7 @@ export default function RunHistory({ onUnauthorized }: Props) {
               <th>시간</th>
               <th>완주</th>
               <th>경로 일치</th>
+              <th>앱 버전</th>
             </tr>
           </thead>
           <tbody>
@@ -320,19 +352,17 @@ export default function RunHistory({ onUnauthorized }: Props) {
                 <td className="nowrap">{r.distance_km.toFixed(2)}km</td>
                 <td className="nowrap muted">{formatDuration(r.duration_sec)}</td>
                 <td className="nowrap">
-                  {r.completion === 'incomplete' && r.app_killed ? (
-                    <span className="with-corner-tag">
-                      {COMPLETION.incomplete}
-                      <span className="corner-tag">앱 종료</span>
-                    </span>
-                  ) : (
-                    COMPLETION[r.completion]
+                  {withKilledTag(
+                    COMPLETION[r.completion],
+                    // 이어달리기는 아래 줄에 횟수로 보여 준다.
+                    r.app_killed && r.completion === 'incomplete' && r.segments.length === 0,
                   )}
-                  {r.segments.length > 0 && (
-                    <div className="muted">이어달리기 {r.segments.length - 1}회</div>
-                  )}
+                  {r.segments.length > 0 && <div className="muted">{continuationLabel(r)}</div>}
                 </td>
                 <td className="nowrap">{formatMatch(r.match_rate)}</td>
+                <td className="nowrap muted">
+                  {[r.platform, r.app_version].filter(Boolean).join(' ') || '-'}
+                </td>
               </tr>
             ))}
           </tbody>
