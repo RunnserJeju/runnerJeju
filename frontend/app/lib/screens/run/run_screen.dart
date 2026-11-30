@@ -16,7 +16,7 @@ import '../../test/simulation_launcher.dart';
 import '../../theme/app_theme.dart';
 import '../../utils/formatters.dart';
 import '../../utils/transient_messenger.dart';
-import '../../widgets/app_dialog.dart';
+import '../../widgets/confirm_popup.dart';
 import '../../widgets/metric_tile.dart';
 import '../../widgets/run_map_view.dart';
 import 'run_result_screen.dart';
@@ -198,7 +198,7 @@ class _RunScreenState extends State<RunScreen> {
   Future<void> _askNotificationPermission() async {
     final push = Services.instance.push;
     if (!await push.takeRunPermissionAsk() || !mounted) return;
-    final allow = await showConfirmDialog(
+    final allow = await showConfirmPopup(
       context,
       title: '알림 권한',
       message: '잠금화면에 러닝 상태를 보여드리기 위해 알림 권한이 필요해요.',

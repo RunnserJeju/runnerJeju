@@ -8,8 +8,8 @@ import '../../models/external_cert.dart';
 import '../../models/running_course.dart';
 import '../../services/service_locator.dart';
 import '../../theme/app_theme.dart';
-import '../../widgets/app_dialog.dart';
 import '../../widgets/app_snack_bar.dart';
+import '../../widgets/confirm_popup.dart';
 import '../../widgets/course_thumbnail.dart';
 import '../../widgets/linked_text.dart';
 import '../profile/reward_claim_screen.dart';
@@ -86,10 +86,11 @@ class _ExternalCertScreenState extends State<ExternalCertScreen> {
     }
   }
 
-  Future<void> _showEmptyAlert() => showAlertDialog(
+  Future<void> _showEmptyAlert() => showConfirmPopup(
     context,
     title: '링크를 입력해 주세요',
     message: '운동 기록의 공유 링크를 입력한 뒤\n다시 인증해 주세요.',
+    confirmLabel: '확인',
   );
 
   void _retry() => setState(() => _result = null);

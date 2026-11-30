@@ -5,10 +5,10 @@ import '../../exceptions/app_exception.dart';
 import '../../models/user.dart';
 import '../../services/service_locator.dart';
 import '../../theme/app_theme.dart';
-import '../../widgets/app_dialog.dart';
 import '../../utils/formatters.dart';
 import '../../widgets/app_snack_bar.dart';
 import '../../widgets/async_view.dart';
+import '../../widgets/confirm_popup.dart';
 import '../../widgets/profile_avatar.dart';
 import '../auth/login_screen.dart';
 
@@ -38,23 +38,29 @@ class _MemberInfoScreenState extends State<MemberInfoScreen> {
     final hasImage = user?.profileImageUrl != null;
     final action = await showDialog<_ImageAction>(
       context: context,
-      builder: (dialogContext) => SimpleDialog(
-        title: const Text('프로필 사진'),
-        children: [
-          SimpleDialogOption(
-            onPressed: () => Navigator.of(dialogContext).pop(_ImageAction.pick),
-            child: const Text('앨범에서 선택'),
-          ),
-          if (hasImage)
-            SimpleDialogOption(
+      builder: (dialogContext) => PopupFrame(
+        title: '프로필 사진',
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            PopupButton(
+              label: '앨범에서 선택',
+              primary: true,
               onPressed: () =>
-                  Navigator.of(dialogContext).pop(_ImageAction.remove),
-              child: const Text(
-                '기본 이미지로 변경',
-                style: TextStyle(color: AppColors.danger),
-              ),
+                  Navigator.of(dialogContext).pop(_ImageAction.pick),
             ),
-        ],
+            if (hasImage) ...[
+              const SizedBox(height: 8),
+              PopupButton(
+                label: '기본 이미지로 변경',
+                danger: true,
+                onPressed: () =>
+                    Navigator.of(dialogContext).pop(_ImageAction.remove),
+              ),
+            ],
+          ],
+        ),
       ),
     );
     if (action == null || !mounted) return;
@@ -109,15 +115,16 @@ class _MemberInfoScreenState extends State<MemberInfoScreen> {
   }
 
   Future<void> _withdraw() async {
-    final confirmed = await showConfirmDialog(
+    final confirmed = await showConfirmPopup(
       context,
       title: '정말 탈퇴할까요?',
       message:
           '계정 정보(이메일·닉네임·프로필)와 러닝 경로가 삭제되고, '
           '완주 스탬프와 찜 목록은 복구할 수 없어요.\n'
           '같은 계정으로 다시 로그인하면 새 계정으로 시작해요.',
+      cancelLabel: '취소',
       confirmLabel: '탈퇴하기',
-      destructive: true,
+      danger: true,
     );
     if (confirmed != true || !mounted) return;
 
@@ -293,9 +300,13 @@ class _NicknameDialogState extends State<_NicknameDialog> {
 
   @override
   Widget build(BuildContext context) {
-    return AppDialog(
+    return PopupFrame(
       title: '닉네임 바꾸기',
-      content: Form(
+      cancelLabel: '취소',
+      confirmLabel: '저장',
+      onCancel: () => Navigator.of(context).pop(),
+      onConfirm: _submit,
+      child: Form(
         key: _formKey,
         child: TextFormField(
           controller: _controller,
@@ -308,12 +319,6 @@ class _NicknameDialogState extends State<_NicknameDialog> {
               ? '닉네임을 입력해 주세요'
               : null,
         ),
-      ),
-      actions: AppDialogActions(
-        cancelLabel: '취소',
-        onCancel: () => Navigator.of(context).pop(),
-        confirmLabel: '저장',
-        onConfirm: _submit,
       ),
     );
   }
