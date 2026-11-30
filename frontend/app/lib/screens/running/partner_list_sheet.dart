@@ -94,7 +94,7 @@ class _PartnerListSheetState extends State<PartnerListSheet> {
           builder: (context, scrollController) => DecoratedBox(
             decoration: const BoxDecoration(
               color: Colors.white,
-              borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+              borderRadius: AppRadius.sheetTop,
               boxShadow: [
                 BoxShadow(color: Colors.black12, blurRadius: 16, offset: Offset(0, -2)),
               ],
@@ -159,7 +159,7 @@ class _PartnerListSheetState extends State<PartnerListSheet> {
           const SizedBox(height: 12),
           const Text(
             '협력업체를 불러오지 못했어요',
-            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: AppColors.ink),
+            style: AppText.itemTitle,
           ),
           const SizedBox(height: 20),
           OutlinedButton.icon(
@@ -177,7 +177,7 @@ class _PartnerListSheetState extends State<PartnerListSheet> {
         SizedBox(height: 12),
         Text(
           '아직 등록된 협력업체가 없어요',
-          style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: AppColors.ink),
+          style: AppText.itemTitle,
         ),
       ],
     );
@@ -214,12 +214,7 @@ class _Header extends StatelessWidget {
         children: [
           const Text(
             '협력업체',
-            style: TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.w800,
-              letterSpacing: -0.4,
-              color: AppColors.ink,
-            ),
+            style: AppText.sectionTitle,
           ),
           const SizedBox(width: 8),
           Text(

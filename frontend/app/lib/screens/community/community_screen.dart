@@ -37,14 +37,16 @@ class CommunityScreenState extends State<CommunityScreen> {
   @override
   void initState() {
     super.initState();
-    _refresh();
+    _loadRunningWeek();
+    _loadEvents();
   }
 
-  Future<void> _refresh() => Future.wait([_loadRunningWeek(), _loadEvents()]);
+  Future<void> _refresh() =>
+      Future.wait([_loadRunningWeek(), _loadEvents(refresh: true)]);
 
-  Future<void> _loadEvents() async {
+  Future<void> _loadEvents({bool refresh = false}) async {
     try {
-      final events = await Services.instance.event.loadEvents();
+      final events = await Services.instance.event.loadEvents(refresh: refresh);
       if (mounted) {
         setState(() {
           _events = events;
@@ -204,7 +206,7 @@ class _EventCard extends StatelessWidget {
 
     return Material(
       color: Colors.white,
-      borderRadius: BorderRadius.circular(20),
+      borderRadius: AppRadius.xl,
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
@@ -232,12 +234,7 @@ class _EventCard extends StatelessWidget {
                     event.title,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: -0.4,
-                      color: AppColors.ink,
-                    ),
+                    style: AppText.sectionTitle,
                   ),
                   const SizedBox(height: 6),
                   Text(

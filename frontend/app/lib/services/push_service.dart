@@ -5,6 +5,7 @@ import 'dart:io' show Platform;
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:geolocator/geolocator.dart';
 
 import '../api/notification_api.dart';
@@ -55,6 +56,14 @@ class PushService with WidgetsBindingObserver {
   final List<StreamSubscription<Object?>> _subscriptions = [];
 
   FirebaseMessaging get _messaging => FirebaseMessaging.instance;
+
+  static const FlutterSecureStorage _storage = FlutterSecureStorage();
+  static const String _runAskedKey = 'run_notification_asked';
+
+  AndroidFlutterLocalNotificationsPlugin? get _android => localNotifications
+      .resolvePlatformSpecificImplementation<
+        AndroidFlutterLocalNotificationsPlugin
+      >();
 
   /// 로그인 뒤 한 번. 아직 묻지 않았으면 OS 권한 창을 띄운다(한 번 답하면 다시 안 뜬다).
   Future<void> start() async {
@@ -114,6 +123,29 @@ class PushService with WidgetsBindingObserver {
     } catch (_) {
       // 못 지워도 다음 로그인이 토큰의 주인을 바꾼다.
     }
+  }
+
+  /// 러닝을 시작할 때 알림 권한을 한 번 더 물을 차례인지. Android에서 알림이 꺼져 있고
+  /// 이 기기에서 아직 다시 묻지 않았을 때만 true다. true를 돌려주면 물은 것으로 적어
+  /// 다음 러닝부터는 묻지 않는다. iOS는 러닝 표시(Live Activity)가 알림 권한과 무관하다.
+  Future<bool> takeRunPermissionAsk() async {
+    if (!Platform.isAndroid) return false;
+    try {
+      if (await _android?.areNotificationsEnabled() ?? true) return false;
+      if (await _storage.read(key: _runAskedKey) != null) return false;
+      await _storage.write(key: _runAskedKey, value: '1');
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// OS 알림 권한 창을 다시 띄운다(Android). 답한 결과는 서버에도 알린다.
+  Future<void> requestPermissionAgain() async {
+    try {
+      await _android?.requestNotificationsPermission();
+    } catch (_) {}
+    await _refreshPermission();
   }
 
   /// 설정 앱의 이 앱 화면. 한 번 거부하면 OS 창이 다시 안 떠서 여기서만 켤 수 있다.

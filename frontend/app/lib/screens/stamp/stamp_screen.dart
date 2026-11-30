@@ -28,16 +28,20 @@ class _StampScreenState extends State<StampScreen> {
     _load();
   }
 
-  void _load() {
-    _future = _buildSlots();
+  void _load({bool refresh = false}) {
+    _future = _buildSlots(refresh: refresh);
   }
 
   /// 스탬프 종류·내 스탬프·코스를 함께 불러 슬롯 목록으로 합친다.
   /// 순서는 스탬프 종류 순(서버 정렬), 목록에 없는 스탬프(숨긴 종류 등)는 뒤에.
-  Future<List<_StampSlot>> _buildSlots() async {
-    final definitionsFuture = Services.instance.stamp.loadDefinitions();
+  Future<List<_StampSlot>> _buildSlots({bool refresh = false}) async {
+    final definitionsFuture = Services.instance.stamp.loadDefinitions(
+      refresh: refresh,
+    );
     final stampsFuture = Services.instance.stamp.loadMyStamps();
-    final coursesFuture = Services.instance.course.loadCourses();
+    final coursesFuture = Services.instance.course.loadCourses(
+      refresh: refresh,
+    );
     final definitions = await definitionsFuture;
     final stamps = await stampsFuture;
     final courses = await coursesFuture;
@@ -59,7 +63,7 @@ class _StampScreenState extends State<StampScreen> {
   }
 
   Future<void> _refresh() async {
-    setState(_load);
+    setState(() => _load(refresh: true));
     await _future.catchError((_) => <_StampSlot>[]);
   }
 
@@ -70,12 +74,10 @@ class _StampScreenState extends State<StampScreen> {
     showDialog<void>(
       context: context,
       builder: (dialogContext) => Dialog(
-        backgroundColor: Colors.white,
         // 화면 폭의 약 3분의 2(좌우 48 여백을 뺀 폭의 2/3).
         insetPadding: EdgeInsets.symmetric(
           horizontal: (MediaQuery.sizeOf(dialogContext).width + 192) / 6,
         ),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         child: Stack(
           children: [
             // Stack 안이라 폭이 내용만큼 줄어든다. 팝업 폭을 꽉 채워 가운데에 놓는다.
@@ -351,7 +353,7 @@ class _StampCard extends StatelessWidget {
 
     return Material(
       color: Colors.white,
-      borderRadius: BorderRadius.circular(16),
+      borderRadius: AppRadius.lg,
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,

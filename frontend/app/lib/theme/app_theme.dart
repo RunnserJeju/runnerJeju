@@ -43,6 +43,95 @@ class AppColors {
   static const Color tintGreen = accent;
 }
 
+/// 모서리 둥글기. 새 화면은 이 단계 안에서 고른다.
+///
+/// 아직 화면에 14·18·28처럼 단계 밖 값이 남아 있다 — 어느 단계로 합칠지 정해지면 옮긴다.
+class AppRadius {
+  const AppRadius._();
+
+  /// 썸네일 안 작은 요소, 태그.
+  static const BorderRadius sm = BorderRadius.all(Radius.circular(8));
+
+  /// 팝업 버튼, 입력칸.
+  static const BorderRadius md = BorderRadius.all(Radius.circular(12));
+
+  /// 버튼, 카드 안 이미지 — 가장 흔한 값.
+  static const BorderRadius lg = BorderRadius.all(Radius.circular(16));
+
+  /// 카드, 팝업.
+  static const BorderRadius xl = BorderRadius.all(Radius.circular(20));
+
+  /// 알약 모양(칩, 손잡이 막대).
+  static const BorderRadius pill = BorderRadius.all(Radius.circular(999));
+
+  /// 아래에서 올라오는 시트의 위쪽 모서리.
+  static const BorderRadius sheetTop = BorderRadius.vertical(
+    top: Radius.circular(24),
+  );
+}
+
+/// 여러 화면에서 같은 값으로 되풀이되는 글자 스타일.
+///
+/// 색까지 포함한 const라 `style: AppText.itemTitle`처럼 그대로 쓴다. 화면 한 곳에서만 쓰는
+/// 조합은 여기 올리지 않는다.
+class AppText {
+  const AppText._();
+
+  /// 화면 제목(앱바).
+  static const TextStyle screenTitle = TextStyle(
+    color: AppColors.ink,
+    fontSize: 20,
+    fontWeight: FontWeight.w800,
+    letterSpacing: -0.5,
+  );
+
+  /// 화면 안 섹션 제목.
+  static const TextStyle sectionTitle = TextStyle(
+    color: AppColors.ink,
+    fontSize: 16,
+    fontWeight: FontWeight.w800,
+    letterSpacing: -0.4,
+  );
+
+  /// 목록 항목·카드의 제목.
+  static const TextStyle itemTitle = TextStyle(
+    color: AppColors.ink,
+    fontSize: 15,
+    fontWeight: FontWeight.w700,
+  );
+
+  /// 굵은 짧은 라벨.
+  static const TextStyle label = TextStyle(
+    color: AppColors.ink,
+    fontSize: 14,
+    fontWeight: FontWeight.w700,
+  );
+
+  /// 흐린 본문.
+  static const TextStyle bodySubtle = TextStyle(
+    color: AppColors.textSubtle,
+    fontSize: 14,
+  );
+
+  /// 흐린 보조 설명.
+  static const TextStyle captionSubtle = TextStyle(
+    color: AppColors.textSubtle,
+    fontSize: 13,
+  );
+
+  /// 흐린 작은 글자(날짜, 부가 정보).
+  static const TextStyle smallSubtle = TextStyle(
+    color: AppColors.textSubtle,
+    fontSize: 12,
+  );
+
+  /// 더 옅은 보조 설명(빈 화면 안내 등).
+  static const TextStyle captionMuted = TextStyle(
+    color: AppColors.muted,
+    fontSize: 13,
+  );
+}
+
 class AppTheme {
   const AppTheme._();
 
@@ -68,20 +157,15 @@ class AppTheme {
         surfaceTintColor: Colors.transparent,
         foregroundColor: AppColors.ink,
         centerTitle: false,
-        titleTextStyle: TextStyle(
-          color: AppColors.ink,
-          fontSize: 20,
-          fontWeight: FontWeight.w800,
-          letterSpacing: -0.5,
-        ),
+        titleTextStyle: AppText.screenTitle,
       ),
       cardTheme: CardThemeData(
         color: Colors.white,
         elevation: 0,
         margin: EdgeInsets.zero,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(20),
-          side: const BorderSide(color: AppColors.lineSoft),
+        shape: const RoundedRectangleBorder(
+          borderRadius: AppRadius.xl,
+          side: BorderSide(color: AppColors.lineSoft),
         ),
       ),
       filledButtonTheme: FilledButtonThemeData(
@@ -89,9 +173,7 @@ class AppTheme {
           backgroundColor: AppColors.ink,
           foregroundColor: Colors.white,
           minimumSize: const Size.fromHeight(54),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
-          ),
+          shape: const RoundedRectangleBorder(borderRadius: AppRadius.lg),
           textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
         ),
       ),
@@ -100,11 +182,33 @@ class AppTheme {
           foregroundColor: AppColors.ink,
           minimumSize: const Size.fromHeight(54),
           side: const BorderSide(color: AppColors.line),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
-          ),
+          shape: const RoundedRectangleBorder(borderRadius: AppRadius.lg),
           textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
         ),
+      ),
+      // 가운데 팝업: 흰 카드, 모서리 20. 머티리얼 기본의 옅은 색 틴트는 끈다.
+      dialogTheme: DialogThemeData(
+        backgroundColor: Colors.white,
+        surfaceTintColor: Colors.transparent,
+        shape: const RoundedRectangleBorder(borderRadius: AppRadius.xl),
+        titleTextStyle: const TextStyle(
+          color: AppColors.ink,
+          fontSize: 17,
+          fontWeight: FontWeight.w800,
+        ),
+        contentTextStyle: const TextStyle(
+          color: AppColors.textSubtle,
+          fontSize: 14,
+          height: 1.5,
+        ),
+      ),
+      // 아래에서 올라오는 시트: 흰 바탕, 위쪽 모서리 24.
+      bottomSheetTheme: const BottomSheetThemeData(
+        backgroundColor: Colors.white,
+        modalBackgroundColor: Colors.white,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(borderRadius: AppRadius.sheetTop),
+        clipBehavior: Clip.antiAlias,
       ),
       navigationBarTheme: NavigationBarThemeData(
         backgroundColor: Colors.white,

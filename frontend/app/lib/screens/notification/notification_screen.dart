@@ -302,16 +302,12 @@ class _EmptyState extends StatelessWidget {
             const SizedBox(height: 12),
             const Text(
               '알림이 없어요',
-              style: TextStyle(
-                fontSize: 15,
-                fontWeight: FontWeight.w700,
-                color: AppColors.ink,
-              ),
+              style: AppText.itemTitle,
             ),
             const SizedBox(height: 4),
             const Text(
               '새 소식이 오면 여기에 보여요',
-              style: TextStyle(fontSize: 13, color: AppColors.muted),
+              style: AppText.captionMuted,
             ),
           ],
         ),

@@ -5,6 +5,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../models/coupon.dart';
 import '../../theme/app_theme.dart';
 import '../../utils/formatters.dart';
+import '../../widgets/app_snack_bar.dart';
 import '../../widgets/coupon_card.dart';
 
 /// 경품 쿠폰 수령 안내. 앱에서 사용 처리하지 않는다 — 카카오톡 채널 '제주러닝위크'에
@@ -25,18 +26,14 @@ class RewardClaimScreen extends StatelessWidget {
       mode: LaunchMode.externalApplication,
     );
     if (!opened && context.mounted) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('카카오톡 채널을 열지 못했어요.')));
+      showAppSnackBar(context, '카카오톡 채널을 열지 못했어요.');
     }
   }
 
   Future<void> _copyCode(BuildContext context) async {
     await Clipboard.setData(ClipboardData(text: coupon.code));
     if (context.mounted) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('쿠폰 코드를 복사했어요.')));
+      showAppSnackBar(context, '쿠폰 코드를 복사했어요.');
     }
   }
 
@@ -99,7 +96,7 @@ class _CodeBox extends StatelessWidget {
     return Container(
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: AppRadius.lg,
         border: Border.all(color: AppColors.lineSoft),
       ),
       padding: const EdgeInsets.fromLTRB(18, 14, 10, 14),
@@ -157,7 +154,7 @@ class _Steps extends StatelessWidget {
     return Container(
       decoration: BoxDecoration(
         color: AppColors.accent.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: AppRadius.lg,
       ),
       padding: const EdgeInsets.all(16),
       child: Column(
@@ -226,7 +223,7 @@ class _Line extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: 4),
       child: Text(
         '· $text',
-        style: const TextStyle(fontSize: 12, color: AppColors.textSubtle),
+        style: AppText.smallSubtle,
       ),
     );
   }

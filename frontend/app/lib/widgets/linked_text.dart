@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../theme/app_theme.dart';
+import 'app_snack_bar.dart';
 
 /// 본문 속 링크를 눌러 열 수 있게 그리는 텍스트.
 ///
@@ -82,9 +83,7 @@ class _LinkedTextState extends State<LinkedText> {
     widget.onOpenLink?.call(url);
     final opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
     if (!opened && mounted) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('링크를 열지 못했어요.')));
+      showAppSnackBar(context, '링크를 열지 못했어요.');
     }
   }
 

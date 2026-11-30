@@ -43,12 +43,7 @@ class EventDetailScreen extends StatelessWidget {
               children: [
                 Text(
                   event.title,
-                  style: const TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: -0.5,
-                    color: AppColors.ink,
-                  ),
+                  style: AppText.screenTitle,
                 ),
                 const SizedBox(height: 6),
                 Text(

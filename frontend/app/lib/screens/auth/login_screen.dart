@@ -10,6 +10,8 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../config/app_config.dart';
 import '../../services/service_locator.dart';
+import '../../theme/app_theme.dart';
+import '../../widgets/app_snack_bar.dart';
 import '../app_shell.dart';
 import 'nickname_setup_screen.dart';
 
@@ -72,7 +74,7 @@ class _LoginScreenState extends State<LoginScreen> {
       );
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e')));
+      showAppSnackBar(context, '$e');
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -88,9 +90,9 @@ class _LoginScreenState extends State<LoginScreen> {
   }) {
     return Material(
       color: background,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+      shape: RoundedRectangleBorder(borderRadius: AppRadius.sm),
       child: InkWell(
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: AppRadius.sm,
         onTap: onPressed,
         child: SizedBox(width: 52, height: 52, child: Center(child: icon)),
       ),
@@ -257,7 +259,7 @@ class _LoginProgressCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return Material(
       color: Colors.white,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      shape: RoundedRectangleBorder(borderRadius: AppRadius.lg),
       child: const Padding(
         padding: EdgeInsets.symmetric(horizontal: 24, vertical: 20),
         child: Row(

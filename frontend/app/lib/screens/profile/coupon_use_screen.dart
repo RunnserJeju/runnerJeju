@@ -8,6 +8,7 @@ import '../../services/coupon_service.dart';
 import '../../services/service_locator.dart';
 import '../../services/user_log_service.dart';
 import '../../theme/app_theme.dart';
+import '../../widgets/app_snack_bar.dart';
 
 /// 쿠폰 사용: 업체 직원이 업체 고유 번호 4자리를 입력하고 "사용하기"를 누른다.
 ///
@@ -68,17 +69,13 @@ class _CouponUseScreenState extends State<CouponUseScreen> {
       Navigator.of(context).pop(used);
     } on CouponExpiredException catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(e.message)));
+      showAppSnackBar(context, e.message);
       Navigator.of(context).pop(widget.coupon.asExpired());
     } on AppException catch (e) {
       if (!mounted) return;
       setState(() => _using = false);
       _pin.clear();
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(e.message)));
+      showAppSnackBar(context, e.message);
     }
   }
 
@@ -176,7 +173,7 @@ class _CouponUseScreenState extends State<CouponUseScreen> {
           Text(
             _pin.text.length < _pinLength ? '쿠폰 번호 4자리를 입력해 주세요' : '',
             textAlign: TextAlign.center,
-            style: const TextStyle(fontSize: 13, color: AppColors.textSubtle),
+            style: AppText.captionSubtle,
           ),
         ],
       ),

@@ -16,6 +16,7 @@ import '../../test/simulation_launcher.dart';
 import '../../theme/app_theme.dart';
 import '../../utils/formatters.dart';
 import '../../utils/transient_messenger.dart';
+import '../../widgets/confirm_popup.dart';
 import '../../widgets/metric_tile.dart';
 import '../../widgets/run_map_view.dart';
 import 'run_result_screen.dart';
@@ -172,6 +173,8 @@ class _RunScreenState extends State<RunScreen> {
 
   /// [source]를 주면 실제 GPS 대신 그 위치원으로 달린다(디버그 빌드의 시뮬레이션).
   Future<void> _start({LocationService? source}) async {
+    await _askNotificationPermission();
+    if (!mounted) return;
     final availability = await _tracker.start(
       course: widget.course,
       source: source,
@@ -188,6 +191,21 @@ class _RunScreenState extends State<RunScreen> {
     if (availability.isReady || !mounted) return;
 
     _showPermissionSheet(availability);
+  }
+
+  /// Android에서 알림이 꺼져 있으면 잠금화면 러닝 표시가 안 보인다. 시작 전에 이유를
+  /// 알리고 한 번만 더 묻는다 — 답과 상관없이 러닝은 시작한다.
+  Future<void> _askNotificationPermission() async {
+    final push = Services.instance.push;
+    if (!await push.takeRunPermissionAsk() || !mounted) return;
+    final allow = await showConfirmPopup(
+      context,
+      title: '알림 권한',
+      message: '잠금화면에 러닝 상태를 보여드리기 위해 알림 권한이 필요해요.',
+      cancelLabel: '나중에',
+      confirmLabel: '허용',
+    );
+    if (allow == true) await push.requestPermissionAgain();
   }
 
   void _showPermissionSheet(LocationAvailability availability) {
@@ -395,10 +413,10 @@ class _FollowButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return Material(
       color: Colors.black.withValues(alpha: 0.6),
-      borderRadius: BorderRadius.circular(999),
+      borderRadius: AppRadius.pill,
       child: InkWell(
         onTap: onPressed,
-        borderRadius: BorderRadius.circular(999),
+        borderRadius: AppRadius.pill,
         child: const Padding(
           padding: EdgeInsets.symmetric(horizontal: 18, vertical: 12),
           child: Row(
@@ -437,7 +455,7 @@ class _TopBar extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
         decoration: BoxDecoration(
           color: Colors.white,
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: AppRadius.lg,
         ),
         child: Row(
           children: [
@@ -461,7 +479,7 @@ class _TopBar extends StatelessWidget {
                       children: [
                         Expanded(
                           child: ClipRRect(
-                            borderRadius: BorderRadius.circular(999),
+                            borderRadius: AppRadius.pill,
                             child: LinearProgressIndicator(
                               value: progress,
                               minHeight: 6,

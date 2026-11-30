@@ -8,6 +8,8 @@ import '../../models/external_cert.dart';
 import '../../models/running_course.dart';
 import '../../services/service_locator.dart';
 import '../../theme/app_theme.dart';
+import '../../widgets/app_snack_bar.dart';
+import '../../widgets/confirm_popup.dart';
 import '../../widgets/course_thumbnail.dart';
 import '../../widgets/linked_text.dart';
 import '../profile/reward_claim_screen.dart';
@@ -80,51 +82,15 @@ class _ExternalCertScreenState extends State<ExternalCertScreen> {
     } on AppException catch (e) {
       if (!mounted) return;
       setState(() => _verifying = false);
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(e.message)));
+      showAppSnackBar(context, e.message);
     }
   }
 
-  Future<void> _showEmptyAlert() => showDialog<void>(
-    context: context,
-    builder: (context) => Dialog(
-      backgroundColor: Colors.white,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(24, 28, 24, 20),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Text(
-              '링크를 입력해 주세요',
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.w700,
-                color: _ink,
-              ),
-            ),
-            const SizedBox(height: 10),
-            const Text(
-              '운동 기록의 공유 링크를 입력한 뒤\n다시 인증해 주세요.',
-              textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 13, height: 1.6, color: _sub),
-            ),
-            const SizedBox(height: 20),
-            FilledButton(
-              onPressed: () => Navigator.of(context).pop(),
-              style: FilledButton.styleFrom(
-                minimumSize: const Size.fromHeight(48),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-              ),
-              child: const Text('확인'),
-            ),
-          ],
-        ),
-      ),
-    ),
+  Future<void> _showEmptyAlert() => showConfirmPopup(
+    context,
+    title: '링크를 입력해 주세요',
+    message: '운동 기록의 공유 링크를 입력한 뒤\n다시 인증해 주세요.',
+    confirmLabel: '확인',
   );
 
   void _retry() => setState(() => _result = null);
@@ -137,9 +103,7 @@ class _ExternalCertScreenState extends State<ExternalCertScreen> {
       mode: LaunchMode.externalApplication,
     );
     if (!opened && mounted) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('카카오톡 채널을 열지 못했어요.')));
+      showAppSnackBar(context, '카카오톡 채널을 열지 못했어요.');
     }
   }
 
@@ -233,11 +197,11 @@ class _ExternalCertScreenState extends State<ExternalCertScreen> {
               vertical: 17,
             ),
             enabledBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(16),
+              borderRadius: AppRadius.lg,
               borderSide: const BorderSide(color: _fieldLine),
             ),
             focusedBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(16),
+              borderRadius: AppRadius.lg,
               borderSide: const BorderSide(color: _ink),
             ),
           ),
@@ -333,7 +297,7 @@ class _ExternalCertScreenState extends State<ExternalCertScreen> {
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
               decoration: BoxDecoration(
                 color: _greenSoft,
-                borderRadius: BorderRadius.circular(16),
+                borderRadius: AppRadius.lg,
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -406,7 +370,7 @@ class _ExternalCertScreenState extends State<ExternalCertScreen> {
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
                 color: _card,
-                borderRadius: BorderRadius.circular(16),
+                borderRadius: AppRadius.lg,
               ),
               child: const Column(
                 children: [
@@ -456,7 +420,7 @@ class _ExternalCertScreenState extends State<ExternalCertScreen> {
               padding: const EdgeInsets.fromLTRB(16, 18, 16, 20),
               decoration: BoxDecoration(
                 color: _card,
-                borderRadius: BorderRadius.circular(16),
+                borderRadius: AppRadius.lg,
               ),
               child: _MatchRate(
                 percent: result.matchPercent,
@@ -508,7 +472,7 @@ class _ExternalCertScreenState extends State<ExternalCertScreen> {
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
                 color: _card,
-                borderRadius: BorderRadius.circular(16),
+                borderRadius: AppRadius.lg,
               ),
               child: const Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -670,7 +634,7 @@ class _CourseCard extends StatelessWidget {
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: _card,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: AppRadius.lg,
       ),
       child: Column(
         children: [
@@ -783,7 +747,7 @@ class _RuleCard extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(16, 10, 16, 16),
       decoration: BoxDecoration(
         color: _card,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: AppRadius.lg,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

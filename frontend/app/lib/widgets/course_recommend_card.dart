@@ -34,7 +34,7 @@ class CourseRecommendCard extends StatelessWidget {
       height: height,
       child: Material(
         color: const Color(0xFF93C5FD),
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: AppRadius.lg,
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,
@@ -147,7 +147,7 @@ class _LevelBadge extends StatelessWidget {
       decoration: BoxDecoration(
         color: color.withValues(alpha: 0.6),
         border: Border.all(color: color.withValues(alpha: 0.8), width: 0.6),
-        borderRadius: BorderRadius.circular(999),
+        borderRadius: AppRadius.pill,
       ),
       child: Text(
         difficulty.title,

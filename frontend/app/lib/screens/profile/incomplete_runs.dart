@@ -92,7 +92,7 @@ class _IncompleteRunsSectionState extends State<IncompleteRunsSection> {
                 child: ListTile(
                   title: const Text(
                     '미완주 기록을 불러오지 못했어요',
-                    style: TextStyle(fontSize: 14, color: AppColors.textSubtle),
+                    style: AppText.bodySubtle,
                   ),
                   trailing: TextButton(
                     onPressed: _reload,
@@ -127,7 +127,7 @@ class _IncompleteRunsSectionState extends State<IncompleteRunsSection> {
               _NoticeCard(
                 child: Text(
                   '이어 달릴 기록이 없어요',
-                  style: TextStyle(fontSize: 14, color: AppColors.textSubtle),
+                  style: AppText.bodySubtle,
                 ),
               ),
             ],
@@ -193,7 +193,7 @@ class _Frame extends StatelessWidget {
           const SizedBox(height: 4),
           const Text(
             '최근 7일 안에 시작한 기록은 이어 달려서 완주할 수 있어요',
-            style: TextStyle(fontSize: 12, color: AppColors.textSubtle),
+            style: AppText.smallSubtle,
           ),
           const SizedBox(height: 12),
           ...children,
@@ -310,10 +310,7 @@ class IncompleteRunTile extends StatelessWidget {
                         Text(
                           '${Formatters.dateTime(record.startedAt)} · '
                           '${Formatters.distanceKm(record.distanceMeters)}km',
-                          style: const TextStyle(
-                            fontSize: 12,
-                            color: AppColors.textSubtle,
-                          ),
+                          style: AppText.smallSubtle,
                         ),
                       ],
                     ),
@@ -353,10 +350,7 @@ class IncompleteRunTile extends StatelessWidget {
                     const Spacer(),
                     Text(
                       _deadlineLabel(record.startedAt),
-                      style: const TextStyle(
-                        fontSize: 12,
-                        color: AppColors.textSubtle,
-                      ),
+                      style: AppText.smallSubtle,
                     ),
                   ],
                 ),

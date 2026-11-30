@@ -351,7 +351,7 @@ class _LegendDot extends StatelessWidget {
         const SizedBox(width: 5),
         Text(
           label,
-          style: const TextStyle(fontSize: 13, color: AppColors.muted),
+          style: AppText.captionMuted,
         ),
       ],
     );
@@ -370,7 +370,7 @@ class _Board extends StatelessWidget {
     return Container(
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: AppRadius.xl,
         border: Border.all(color: AppColors.lineSoft),
       ),
       padding: const EdgeInsets.all(8),
@@ -463,7 +463,7 @@ class _InfoCard extends StatelessWidget {
     return Container(
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: AppRadius.lg,
       ),
       padding: const EdgeInsets.all(16),
       child: Row(
@@ -489,16 +489,12 @@ class _InfoCard extends StatelessWidget {
               children: [
                 Text(
                   '달리기를 마치면 해당 코스에 색이 채워져요.',
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.ink,
-                  ),
+                  style: AppText.label,
                 ),
                 SizedBox(height: 3),
                 Text(
                   '1줄/3줄/5줄을 완성하면 추첨으로 경품을 드려요.\n(재고 소진 시 조기 마감)',
-                  style: TextStyle(fontSize: 13, color: AppColors.muted),
+                  style: AppText.captionMuted,
                 ),
               ],
             ),

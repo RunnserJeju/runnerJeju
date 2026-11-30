@@ -122,8 +122,8 @@ class RunLiveWidget {
   Future<void> _androidEnsureInit() async {
     if (_androidInitialized) return;
 
-    // 알림 권한은 앱 시작 때 PushService가 묻는다. 꺼져 있어도 러닝은 기록되고
-    // 이 상시 알림만 안 보인다.
+    // 알림 권한은 로그인 뒤 PushService가 묻고, 꺼져 있으면 러닝 화면이 시작 전에 한 번
+    // 더 묻는다. 그래도 꺼져 있으면 러닝은 기록되고 이 상시 알림만 안 보인다.
     await ensureLocalNotifications();
 
     _androidInitialized = true;

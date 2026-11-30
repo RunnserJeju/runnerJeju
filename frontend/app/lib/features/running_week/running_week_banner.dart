@@ -24,7 +24,7 @@ class RunningWeekBanner extends StatelessWidget {
       aspectRatio: aspectRatio,
       child: Material(
         color: AppColors.inkSoft,
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: AppRadius.xl,
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,

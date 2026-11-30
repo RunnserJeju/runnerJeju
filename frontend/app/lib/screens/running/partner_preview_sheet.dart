@@ -42,7 +42,7 @@ class PartnerPreviewSheet extends StatelessWidget {
       builder: (context, scrollController) => DecoratedBox(
         decoration: const BoxDecoration(
           color: Colors.white,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+          borderRadius: AppRadius.sheetTop,
           boxShadow: [
             BoxShadow(color: Colors.black12, blurRadius: 16, offset: Offset(0, -2)),
           ],
@@ -119,17 +119,12 @@ class PartnerDetailContent extends StatelessWidget {
                     partner.name,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 20,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: -0.5,
-                      color: AppColors.ink,
-                    ),
+                    style: AppText.screenTitle,
                   ),
                   const SizedBox(height: 2),
                   Text(
                     category.label,
-                    style: const TextStyle(fontSize: 13, color: AppColors.textSubtle),
+                    style: AppText.captionSubtle,
                   ),
                 ],
               ),
@@ -148,7 +143,7 @@ class PartnerDetailContent extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
             decoration: BoxDecoration(
               color: category.tint.withValues(alpha: 0.08),
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: AppRadius.md,
             ),
             child: Row(
               children: [
@@ -275,10 +270,6 @@ Future<void> showPartnerDetailModal(
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
-    backgroundColor: Colors.white,
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-    ),
     builder: (sheetContext) => SafeArea(
       child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(20, 10, 20, 24),

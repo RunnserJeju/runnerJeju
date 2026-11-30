@@ -151,10 +151,7 @@ class _CouponList extends StatelessWidget {
                 Center(
                   child: Text(
                     emptyText,
-                    style: const TextStyle(
-                      fontSize: 14,
-                      color: AppColors.textSubtle,
-                    ),
+                    style: AppText.bodySubtle,
                   ),
                 ),
               ],
@@ -235,10 +232,7 @@ class _CouponDetailSheet extends StatelessWidget {
                 padding: const EdgeInsets.only(bottom: 4),
                 child: Text(
                   '· $line',
-                  style: const TextStyle(
-                    fontSize: 12,
-                    color: AppColors.textSubtle,
-                  ),
+                  style: AppText.smallSubtle,
                 ),
               ),
             const SizedBox(height: 16),
