@@ -61,11 +61,11 @@ class PopupFrame extends StatelessWidget {
     final confirmLabel = this.confirmLabel;
     final cancelLabel = this.cancelLabel;
 
+    // 바탕색·모서리·제목과 설명 글자는 테마(app_theme.dart의 dialogTheme)가 정한다.
+    final theme = DialogTheme.of(context);
+
     return Dialog(
-      backgroundColor: Colors.white,
-      surfaceTintColor: Colors.transparent,
       insetPadding: const EdgeInsets.symmetric(horizontal: 40),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
       child: Padding(
         padding: const EdgeInsets.fromLTRB(20, 28, 20, 20),
         child: Column(
@@ -75,22 +75,14 @@ class PopupFrame extends StatelessWidget {
             Text(
               title,
               textAlign: TextAlign.center,
-              style: const TextStyle(
-                fontSize: 17,
-                fontWeight: FontWeight.w800,
-                color: AppColors.ink,
-              ),
+              style: theme.titleTextStyle,
             ),
             if (message != null) ...[
               const SizedBox(height: 8),
               Text(
                 message,
                 textAlign: TextAlign.center,
-                style: const TextStyle(
-                  fontSize: 14,
-                  height: 1.5,
-                  color: AppColors.textSubtle,
-                ),
+                style: theme.contentTextStyle,
               ),
             ],
             if (child != null) ...[const SizedBox(height: 16), child],
