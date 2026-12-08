@@ -31,6 +31,7 @@ def _event(**over) -> Event:
         is_active=True,
         visibility="public",
         sort_order=0,
+        created_at=NOW,
     )
     fields.update(over)
     return Event(**fields)
@@ -173,6 +174,40 @@ class TestVisibility:
         assert not events_router.is_visible(
             _event(visibility="admin", ends_at=NOW - DAY), NOW, is_admin=True
         )
+
+    def test_list_hides_ended_unless_asked(self):
+        live = _event(title="진행 중")
+        ended = _event(title="종료", ends_at=datetime.now(timezone.utc) - DAY)
+        db = FakeSession([live, ended])
+
+        # 옛 앱(include_ended 없음)은 예전처럼 종료된 이벤트를 받지 않는다.
+        old = events_router.list_events(db=db, user_id="u", is_admin=False)
+        assert [(e.title, e.ended) for e in old] == [("진행 중", False)]
+
+        new = events_router.list_events(
+            include_ended=True, db=db, user_id="u", is_admin=False
+        )
+        assert [(e.title, e.ended) for e in new] == [("진행 중", False), ("종료", True)]
+
+    def test_ended_list_still_respects_off_scope_and_start(self):
+        past = datetime.now(timezone.utc) - DAY
+        db = FakeSession(
+            [
+                _event(ends_at=past, is_active=False),
+                _event(ends_at=past, visibility="admin"),
+            ]
+        )
+
+        assert events_router.list_events(
+            include_ended=True, db=db, user_id="u", is_admin=False
+        ) == []
+
+    def test_app_detail_404_when_ended(self):
+        e = _event(ends_at=datetime.now(timezone.utc) - DAY)
+
+        with pytest.raises(HTTPException) as exc:
+            events_router.get_event(e.id, FakeSession([e]), user_id="u", is_admin=False)
+        assert exc.value.status_code == 404
 
     def test_app_detail_404_when_hidden(self):
         e = _event(is_active=False)

@@ -11,7 +11,8 @@ class EventApi {
 
   Future<Conditional<List<CommunityEvent>>> fetchEvents({String? etag}) =>
       _client.getConditional(
-        '/events',
+        // 종료된 이벤트도 회색으로 보이려고 함께 받는다(#148).
+        '/events?include_ended=true',
         etag: etag,
         parse: (data) => parseList(data, CommunityEvent.fromJson),
       );

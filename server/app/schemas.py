@@ -862,6 +862,12 @@ class EventOut(BaseModel):
     created_at: datetime
 
 
+class EventListItemOut(EventOut):
+    """앱 이벤트 목록 한 줄. ended면 앱은 회색으로 그리고 상세를 열지 않는다(#148)."""
+
+    ended: bool = False
+
+
 class AdminEventOut(EventOut):
     is_active: bool
     visibility: Visibility

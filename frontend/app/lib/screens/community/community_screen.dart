@@ -10,6 +10,7 @@ import '../../services/service_locator.dart';
 import '../../services/user_log_service.dart';
 import '../../theme/app_theme.dart';
 import '../../utils/formatters.dart';
+import '../../widgets/confirm_popup.dart';
 import '../../widgets/linked_text.dart';
 import '../../widgets/section_title.dart';
 import 'event_detail_screen.dart';
@@ -60,6 +61,10 @@ class CommunityScreenState extends State<CommunityScreen> {
 
   /// [position]은 목록에서 몇 번째였는지(0부터) — 순서가 조회에 미치는 영향을 보려고 남긴다.
   void _openEvent(CommunityEvent event, int position) {
+    if (event.ended) {
+      showConfirmPopup(context, title: '종료된 이벤트입니다.', confirmLabel: '확인');
+      return;
+    }
     // 운영툴 이벤트 조회수가 이 로그를 센다(admin/events).
     writeLog(
       LogName.eventDetailOpen,
@@ -191,7 +196,7 @@ class CommunityScreenState extends State<CommunityScreen> {
   }
 }
 
-/// 이벤트 카드: 그림(있으면) + 제목 + 본문 두 줄 + 등록일.
+/// 이벤트 카드: 그림(있으면) + 제목 + 본문 두 줄 + 등록일. 종료된 이벤트는 흑백으로 흐리게.
 class _EventCard extends StatelessWidget {
   const _EventCard({required this.event, required this.onTap});
 
@@ -204,7 +209,7 @@ class _EventCard extends StatelessWidget {
     // 목록에서는 링크 문법을 걷어 글자만 보인다.
     final preview = LinkedText.plainText(event.body);
 
-    return Material(
+    final card = Material(
       color: Colors.white,
       borderRadius: AppRadius.xl,
       clipBehavior: Clip.antiAlias,
@@ -263,5 +268,19 @@ class _EventCard extends StatelessWidget {
         ),
       ),
     );
+
+    if (!event.ended) return card;
+    return Opacity(
+      opacity: 0.5,
+      child: ColorFiltered(colorFilter: _grayscale, child: card),
+    );
   }
 }
+
+/// 흑백 필터(휘도 가중치).
+const _grayscale = ColorFilter.matrix([
+  0.2126, 0.7152, 0.0722, 0, 0, //
+  0.2126, 0.7152, 0.0722, 0, 0, //
+  0.2126, 0.7152, 0.0722, 0, 0, //
+  0, 0, 0, 1, 0, //
+]);
