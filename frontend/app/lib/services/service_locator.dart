@@ -15,11 +15,13 @@ import '../api/stamp_api.dart';
 import '../api/user_log_api.dart';
 import '../api/verification_api.dart';
 import '../config/app_config.dart';
+import '../features/challenge_run/challenge_run_service.dart';
 import '../features/running_week/running_week_service.dart';
 import '../network/api_client.dart';
 import '../network/client_context_interceptor.dart';
 import 'app_settings_service.dart';
 import 'auth_service.dart';
+import 'community_banner_service.dart';
 import 'coupon_service.dart';
 import 'course_service.dart';
 import 'crash_reporter.dart';
@@ -40,6 +42,7 @@ import 'push_service.dart';
 import 'run_flow_presence.dart';
 import 'run_live_widget.dart';
 import 'run_journal.dart';
+import 'startup_permissions.dart';
 import 'run_recovery.dart';
 import 'run_service.dart';
 import 'run_submission.dart';
@@ -110,6 +113,14 @@ class Services {
 
   /// 러닝위크(커뮤니티 상단 배너, 빙고).
   late final RunningWeekService runningWeek = RunningWeekService(apiClient);
+
+  /// 커뮤니티 상단 배너(러닝위크 배너와 함께 캐러셀로 보인다).
+  late final CommunityBannerService communityBanner = CommunityBannerService(
+    apiClient,
+  );
+
+  /// 챌린지런(참가 신청, 신청 뒤 구매 링크).
+  late final ChallengeRunService challengeRun = ChallengeRunService(apiClient);
   late final StampService stamp = StampService(StampApi(apiClient));
 
   /// 내 쿠폰(마이페이지, 완주 직후 획득 연출).
@@ -161,6 +172,11 @@ class Services {
   /// 앱이 아는 최신 현위치. 앱 시작 시 스트림을 열고([CurrentLocation.start],
   /// main.dart), 러닝 중에는 [runTracker]가 스트림을 가져갔다 돌려준다.
   late final CurrentLocation currentLocation = CurrentLocation(location);
+
+  /// 앱 시작 직후 권한 요청 순서(위치 설명 → 위치 → 알림).
+  late final StartupPermissions startupPermissions = StartupPermissions(
+    location,
+  );
 
   /// 코스 시작점까지의 길안내. 카카오맵 앱/웹을 띄우기만 하는 얇은 계층이다.
   late final KakaoMapLauncher kakaoMapLauncher = const KakaoMapLauncher();

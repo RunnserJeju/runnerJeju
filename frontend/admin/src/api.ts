@@ -597,6 +597,159 @@ export function deleteEventImage(id: string): Promise<CommunityEvent> {
   return request(`/admin/events/${id}/image`, { method: 'DELETE' })
 }
 
+// --- 커뮤니티 배너 --------------------------------------------------------
+
+/**
+ * 커뮤니티 탭 상단 배너. 기능에 묶이지 않고 link_url로 갈 곳을 정한다.
+ * 이미지가 없으면 앱에 안 뜬다.
+ */
+export interface CommunityBanner {
+  id: string
+  /** 운영툴 구분용 이름. 앱에는 이미지만 보인다. */
+  title: string
+  image_url: string | null
+  /** https://… 또는 앱 화면(app:challenge-run/{id}, app:running-week 등). */
+  link_url: string | null
+  starts_at: string | null
+  ends_at: string | null
+  is_active: boolean
+  visibility: CourseVisibility
+  sort_order: number
+  created_at: string
+  updated_at: string
+}
+
+export interface CommunityBannerPayload {
+  title: string
+  link_url: string | null
+  starts_at: string | null
+  ends_at: string | null
+  is_active: boolean
+  visibility: CourseVisibility
+}
+
+export function listCommunityBanners(): Promise<CommunityBanner[]> {
+  return request('/admin/community-banners')
+}
+
+export function reorderCommunityBanners(ids: string[]): Promise<CommunityBanner[]> {
+  return request('/admin/community-banners/order', {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ids }),
+  })
+}
+
+export function createCommunityBanner(payload: CommunityBannerPayload): Promise<CommunityBanner> {
+  return request('/admin/community-banners', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  })
+}
+
+export function updateCommunityBanner(
+  id: string,
+  payload: CommunityBannerPayload,
+): Promise<CommunityBanner> {
+  return request(`/admin/community-banners/${id}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  })
+}
+
+export function deleteCommunityBanner(id: string): Promise<void> {
+  return request(`/admin/community-banners/${id}`, { method: 'DELETE' })
+}
+
+export function setCommunityBannerImage(id: string, file: File): Promise<CommunityBanner> {
+  const form = new FormData()
+  form.set('file', file)
+  return request(`/admin/community-banners/${id}/image`, { method: 'PUT', body: form })
+}
+
+export function deleteCommunityBannerImage(id: string): Promise<CommunityBanner> {
+  return request(`/admin/community-banners/${id}/image`, { method: 'DELETE' })
+}
+
+// --- 챌린지런 ------------------------------------------------------------
+
+/** 챌린지런. apply_starts_at~ends_at 동안 앱에 보이고, apply_ends_at(비면 ends_at)까지 신청을 받는다. 삭제는 없다(is_active로 끈다). */
+export interface ChallengeRun {
+  id: string
+  title: string
+  description: string | null
+  /** 신청을 마친 사람에게만 앱에 보이는 구매 링크. */
+  purchase_url: string | null
+  apply_starts_at: string
+  /** 신청 마감. null이면 챌린지 종료(ends_at)까지 받는다. */
+  apply_ends_at: string | null
+  starts_at: string
+  ends_at: string
+  is_active: boolean
+  visibility: CourseVisibility
+  application_count: number
+  created_at: string
+  updated_at: string
+}
+
+export interface ChallengeRunPayload {
+  title: string
+  description: string | null
+  purchase_url: string | null
+  apply_starts_at: string
+  apply_ends_at: string | null
+  starts_at: string
+  ends_at: string
+  is_active: boolean
+  visibility: CourseVisibility
+}
+
+/** 공용 신청 폼 정보. fields는 answers의 키 순서(CSV 열 순서)다. */
+export interface ApplicationForm {
+  fields: string[]
+  consents: { key: string; version: number; title: string; text: string; required: boolean }[]
+}
+
+export interface ChallengeRunApplication {
+  id: string
+  user_id: string
+  nickname: string | null
+  email: string | null
+  answers: Record<string, string | number>
+  /** 동의 키 → {version, agreed_at}. */
+  agreements: Record<string, { version: number; agreed_at: string }>
+  expires_at: string
+  created_at: string
+}
+
+export function listChallengeRuns(): Promise<ChallengeRun[]> {
+  return request('/admin/challenge-runs')
+}
+
+export function createChallengeRun(payload: ChallengeRunPayload): Promise<ChallengeRun> {
+  return request('/admin/challenge-runs', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  })
+}
+
+export function updateChallengeRun(id: string, payload: ChallengeRunPayload): Promise<ChallengeRun> {
+  return request(`/admin/challenge-runs/${id}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  })
+}
+
+export function listChallengeRunApplications(
+  id: string,
+): Promise<{ form: ApplicationForm; applications: ChallengeRunApplication[] }> {
+  return request(`/admin/challenge-runs/${id}/applications`)
+}
+
 // --- 공지 ---------------------------------------------------------------
 
 /** 전체 목록(예약·만료 포함). 공개 GET /notices는 노출 중인 것만 주고 앱 JWT가 필요하다. */
@@ -1157,8 +1310,11 @@ export interface AdminRun {
   completion: 'completed' | 'pending' | 'incomplete' | 'none'
   /** 코스 경로 일치율 0~1. 검증 전이거나 코스 없이 뛰었으면 null. */
   match_rate: number | null
-  /** 러닝 중 앱이 죽어 다음 실행 때 복구된 기록인지. */
+  /** 달리던 중 앱이 죽어 다음 실행 때 복구됐는지. 이어달리기는 한 구간이라도 그랬으면 true. */
   app_killed: boolean
+  /** 그 러닝을 하던 앱의 플랫폼·빌드 버전(예: '2.4.0+20'). 행동 로그가 없던 옛 기록은 null. */
+  platform: string | null
+  app_version: string | null
   /** 이어달리기로 나눠 뛴 구간(처음 뛴 것부터). 한 번에 뛴 기록이면 빈 배열. */
   segments: AdminRunSegment[]
 }
@@ -1167,6 +1323,8 @@ export interface AdminRunSegment {
   started_at: string
   distance_km: number
   duration_sec: number
+  /** 이 구간을 달리던 중 앱이 죽었는지. */
+  app_killed: boolean
 }
 
 /** 모든 회원의 러닝 기록. from/to는 KST 날짜(YYYY-MM-DD) 양끝 포함, 시작 시각 기준. */

@@ -2,10 +2,11 @@ import { Suspense, lazy, useEffect, useState } from 'react'
 
 import { ApiError, getMe, logout, setUnauthorizedHandler, type AdminIdentity } from './api'
 import AuthPage from './pages/AuthPage'
+import ChallengeRunListPage from './pages/ChallengeRunListPage'
+import CommunityPage from './pages/CommunityPage'
 import CouponListPage from './pages/CouponListPage'
 import CourseListPage from './pages/CourseListPage'
 import CourseStatsPage from './pages/CourseStatsPage'
-import EventListPage from './pages/EventListPage'
 import HomeCurationPage from './pages/HomeCurationPage'
 import LogsPage from './pages/LogsPage'
 import NotificationsPage from './pages/NotificationsPage'
@@ -32,6 +33,7 @@ type Page =
   | 'stamps'
   | 'running-weeks'
   | 'events'
+  | 'challenge-runs'
   | 'coupons'
   | 'rewards'
   | 'notifications'
@@ -63,7 +65,8 @@ const MENU: { group: string; items: { key: Page; label: string }[] }[] = [
       { key: 'partners', label: '협력업체' },
       { key: 'stamps', label: '스탬프' },
       { key: 'running-weeks', label: '러닝위크' },
-      { key: 'events', label: '이벤트' },
+      { key: 'challenge-runs', label: '챌린지런' },
+      { key: 'events', label: '커뮤니티(이벤트)' },
       { key: 'coupons', label: '쿠폰' },
       { key: 'rewards', label: '경품 지급' },
       { key: 'notifications', label: '알림' },
@@ -178,7 +181,10 @@ export default function App() {
             <NotificationsPage onUnauthorized={() => setAuth({ status: 'anon' })} />
           )}
           {page === 'events' && (
-            <EventListPage onUnauthorized={() => setAuth({ status: 'anon' })} />
+            <CommunityPage onUnauthorized={() => setAuth({ status: 'anon' })} />
+          )}
+          {page === 'challenge-runs' && (
+            <ChallengeRunListPage onUnauthorized={() => setAuth({ status: 'anon' })} />
           )}
           {page === 'dashboard' && (
             <Suspense fallback={<p className="muted">불러오는 중…</p>}>

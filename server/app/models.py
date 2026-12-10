@@ -652,6 +652,121 @@ class Event(Base):
     )
 
 
+class CommunityBanner(Base):
+    """커뮤니티 탭 상단 배너 한 장. 특정 기능(러닝위크·챌린지런)에 묶이지 않고, 누르면 갈 곳을
+    link_url로 정한다 — 외부 주소(https://…)나 앱 화면(app:challenge-run/{id} 등).
+
+    노출 규칙은 이벤트와 같다 — starts_at/ends_at은 null이면 "제한 없음", is_active로 따로
+    끄고, visibility='admin'이면 운영자 계정에만 보인다. 러닝위크 배너(running_weeks.image_url)는
+    아직 따로 있고, 앱 캐러셀이 둘을 함께 보여준다.
+    """
+
+    __tablename__ = "community_banners"
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
+    )
+    # 운영툴에서 구분하는 이름. 앱에는 이미지만 보인다.
+    title: Mapped[str] = mapped_column(String(200))
+    # Supabase Storage public URL. PUT/DELETE /admin/community-banners/{id}/image로 관리.
+    # 비어 있으면 앱에 내려가지 않는다(그릴 것이 없다).
+    image_url: Mapped[str | None] = mapped_column(String(500), default=None)
+    link_url: Mapped[str | None] = mapped_column(String(500), default=None)
+
+    starts_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), default=None
+    )
+    ends_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), default=None
+    )
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True)
+    visibility: Mapped[str] = mapped_column(String(20), default="admin")
+    # 캐러셀 순서. 작을수록 앞, 같으면 최신순. 새 배너는 맨 앞에 붙는다(이벤트와 같다).
+    sort_order: Mapped[int] = mapped_column(Integer, default=0)
+
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )
+
+
+class ChallengeRun(Base):
+    """챌린지런 한 건. 외부 브랜드와 함께 여는 기간제 러닝 챌린지다.
+
+    지금은 참가 신청만 받는다. 완주 판정·보상은 컬럼을 더해 붙인다(예정).
+
+    - apply_starts_at ~ ends_at: 앱에 보이는 기간
+    - apply_starts_at ~ apply_ends_at: 신청을 받는 기간. apply_ends_at이 비면 ends_at까지 받는다
+    - starts_at ~ ends_at: 챌린지 진행 기간. 시작 전에는 앱이 "○월 ○일 오픈 예정"으로 보여준다
+    - purchase_url: 신청을 마친 사람에게만 내려가는 구매 링크
+    """
+
+    __tablename__ = "challenge_runs"
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
+    )
+    title: Mapped[str] = mapped_column(String(200))
+    description: Mapped[str | None] = mapped_column(Text, default=None)
+    purchase_url: Mapped[str | None] = mapped_column(String(500), default=None)
+
+    apply_starts_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    apply_ends_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), default=None
+    )
+    starts_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    ends_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True)
+    # 'public' | 'admin'. 기본 admin — 운영자 계정으로 확인한 뒤 공개로 바꾼다.
+    visibility: Mapped[str] = mapped_column(String(20), default="admin")
+
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )
+
+
+class ChallengeRunApplication(Base):
+    """챌린지런 참가 신청. 사용자·챌린지당 하나이고, 수정·취소는 아직 없다.
+
+    입력값은 공용 신청 폼(app.forms)으로 받아 answers에 담는다 — 항목이 기능·브랜드마다
+    달라질 수 있어 컬럼으로 두지 않는다. 동의는 항목별 버전과 시각을 agreements에 남긴다
+    ({"privacy": {"version": 1, "agreed_at": "…"}, …}). 신청일로부터 1년 뒤 폐기한다
+    (expires_at, 폐기는 아직 수동).
+
+    앞으로 생길 다른 기능의 신청 테이블도 answers/agreements/expires_at을 같은 모양으로 둔다.
+    """
+
+    __tablename__ = "challenge_run_applications"
+    __table_args__ = (
+        UniqueConstraint(
+            "challenge_run_id", "user_id", name="uq_challenge_run_application_user"
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
+    )
+    # 신청이 있는 챌린지는 지우지 않는다(삭제 API 없음) — 개인정보 기록을 지키기 위해서다.
+    challenge_run_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("challenge_runs.id", ondelete="RESTRICT"), index=True
+    )
+    # 토큰 sub(문자열). Stamp/Run과 같다.
+    user_id: Mapped[str] = mapped_column(String(100), index=True)
+
+    answers: Mapped[dict] = mapped_column(JSONB, default=dict)
+    agreements: Mapped[dict] = mapped_column(JSONB, default=dict)
+
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+
+
 class AdminUser(Base):
     """운영 웹에 로그인하는 운영자 계정. 앱 사용자(users)와 완전히 별개다 —
     앱은 소셜 로그인 전용이라 비밀번호가 없고, 운영자는 아이디/비밀번호로 로그인한다.

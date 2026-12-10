@@ -1,27 +1,41 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 
+import '../../features/challenge_run/challenge_run.dart';
+import '../../features/challenge_run/challenge_run_screen.dart';
 import '../../features/running_week/running_week.dart';
 import '../../features/running_week/running_week_banner.dart';
 import '../../features/running_week/running_week_screen.dart';
+import '../../models/community_banner.dart';
 import '../../models/community_event.dart';
 import '../../models/user_log.dart';
 import '../../services/service_locator.dart';
 import '../../services/user_log_service.dart';
 import '../../theme/app_theme.dart';
 import '../../utils/formatters.dart';
+import '../../widgets/app_snack_bar.dart';
+import '../../widgets/confirm_popup.dart';
 import '../../widgets/linked_text.dart';
 import '../../widgets/section_title.dart';
+import '../../widgets/swipe_banner.dart';
 import 'event_detail_screen.dart';
 
-/// 커뮤니티 탭. 상단 고정 영역(지금은 러닝위크 배너) 아래 이벤트 섹션.
+/// 커뮤니티 탭. 상단 배너 캐러셀(러닝위크 배너 + 커뮤니티 배너) 아래 이벤트 섹션.
 ///
-/// 상단 고정 영역은 [_pinned] 목록 하나다. 기능을 내릴 때는 그 항목만 뺀다.
+/// 캐러셀 장들은 [_bannerSlides] 하나에서 만든다. 기능을 내릴 때는 그 항목만 뺀다.
 class CommunityScreen extends StatefulWidget {
-  const CommunityScreen({super.key, required this.onOpenCourse});
+  const CommunityScreen({
+    super.key,
+    required this.onOpenCourse,
+    required this.onOpenAppLink,
+  });
 
   /// 러닝위크 빙고의 코스 칸을 누르면 그 코스 안내(러닝 탭)로 보낸다.
   final ValueChanged<String> onOpenCourse;
+
+  /// 이 화면이 직접 열지 않는 앱 화면 링크(app:stamps 등). 앱 뼈대가 탭을 옮겨 연다.
+  final ValueChanged<String> onOpenAppLink;
 
   @override
   State<CommunityScreen> createState() => CommunityScreenState();
@@ -29,6 +43,9 @@ class CommunityScreen extends StatefulWidget {
 
 class CommunityScreenState extends State<CommunityScreen> {
   RunningWeek? _runningWeek;
+
+  /// 커뮤니티 배너. 못 불러오면 빈 목록 — 러닝위크 배너만 보인다.
+  List<CommunityBanner> _banners = const [];
 
   /// null이면 불러오는 중.
   List<CommunityEvent>? _events;
@@ -38,11 +55,59 @@ class CommunityScreenState extends State<CommunityScreen> {
   void initState() {
     super.initState();
     _loadRunningWeek();
+    _loadBanners();
     _loadEvents();
   }
 
-  Future<void> _refresh() =>
-      Future.wait([_loadRunningWeek(), _loadEvents(refresh: true)]);
+  Future<void> _refresh() => Future.wait([
+    _loadRunningWeek(),
+    _loadBanners(),
+    _loadEvents(refresh: true),
+  ]);
+
+  Future<void> _loadBanners() async {
+    List<CommunityBanner> banners;
+    try {
+      banners = await Services.instance.communityBanner.loadBanners();
+    } catch (_) {
+      banners = const [];
+    }
+    if (mounted) setState(() => _banners = banners);
+  }
+
+  /// 배너를 눌렀을 때. 챌린지런·러닝위크는 이 탭에서 열고, 다른 앱 화면은 앱 뼈대에 넘긴다.
+  Future<void> _openBannerLink(String? link) async {
+    if (link == null) return;
+    if (link.startsWith(challengeRunLinkPrefix)) {
+      await openChallengeRun(link.substring(challengeRunLinkPrefix.length));
+      return;
+    }
+    if (link == 'app:running-week') {
+      await openRunningWeek();
+      return;
+    }
+    if (link.startsWith('app:')) {
+      widget.onOpenAppLink(link);
+      return;
+    }
+    final uri = Uri.tryParse(link);
+    final opened =
+        uri != null &&
+        await launchUrl(uri, mode: LaunchMode.externalApplication);
+    if (!opened && mounted) {
+      ScaffoldMessenger.of(context).showMessage('링크를 열지 못했어요.');
+    }
+  }
+
+  /// 배너·알림의 app:challenge-run/{id}가 부른다.
+  Future<void> openChallengeRun(String id) async {
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        settings: const RouteSettings(name: 'challenge_run'),
+        builder: (_) => ChallengeRunScreen(challengeId: id),
+      ),
+    );
+  }
 
   Future<void> _loadEvents({bool refresh = false}) async {
     try {
@@ -60,6 +125,10 @@ class CommunityScreenState extends State<CommunityScreen> {
 
   /// [position]은 목록에서 몇 번째였는지(0부터) — 순서가 조회에 미치는 영향을 보려고 남긴다.
   void _openEvent(CommunityEvent event, int position) {
+    if (event.ended) {
+      showConfirmPopup(context, title: '종료된 이벤트입니다.', confirmLabel: '확인');
+      return;
+    }
     // 운영툴 이벤트 조회수가 이 로그를 센다(admin/events).
     writeLog(
       LogName.eventDetailOpen,
@@ -106,9 +175,23 @@ class CommunityScreenState extends State<CommunityScreen> {
     if (mounted) _loadRunningWeek();
   }
 
-  List<Widget> get _pinned => [
+  /// 상단 캐러셀 장들. 진행 중인 러닝위크 배너가 맨 앞이다.
+  List<Widget> get _bannerSlides => [
     if (_runningWeek case final week?)
       RunningWeekBanner(week: week, onTap: () => _openRunningWeek(week)),
+    for (final banner in _banners)
+      Material(
+        color: AppColors.inkSoft,
+        child: InkWell(
+          onTap: () => _openBannerLink(banner.link),
+          child: CachedNetworkImage(
+            imageUrl: banner.imageUrl,
+            fit: BoxFit.cover,
+            placeholder: (_, _) => const SizedBox.shrink(),
+            errorWidget: (_, _, _) => const SizedBox.shrink(),
+          ),
+        ),
+      ),
   ];
 
   @override
@@ -121,10 +204,15 @@ class CommunityScreenState extends State<CommunityScreen> {
         child: CustomScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
           slivers: [
-            for (final widget in _pinned)
+            if (_bannerSlides case final slides when slides.isNotEmpty)
               SliverPadding(
                 padding: const EdgeInsets.fromLTRB(20, 8, 20, 8),
-                sliver: SliverToBoxAdapter(child: widget),
+                sliver: SliverToBoxAdapter(
+                  child: SwipeBanner(
+                    aspectRatio: RunningWeekBanner.aspectRatio,
+                    children: slides,
+                  ),
+                ),
               ),
             const SliverPadding(
               padding: EdgeInsets.fromLTRB(20, 8, 20, 12),
@@ -191,7 +279,7 @@ class CommunityScreenState extends State<CommunityScreen> {
   }
 }
 
-/// 이벤트 카드: 그림(있으면) + 제목 + 본문 두 줄 + 등록일.
+/// 이벤트 카드: 그림(있으면) + 제목 + 본문 두 줄 + 등록일. 종료된 이벤트는 흑백으로 흐리게.
 class _EventCard extends StatelessWidget {
   const _EventCard({required this.event, required this.onTap});
 
@@ -204,7 +292,7 @@ class _EventCard extends StatelessWidget {
     // 목록에서는 링크 문법을 걷어 글자만 보인다.
     final preview = LinkedText.plainText(event.body);
 
-    return Material(
+    final card = Material(
       color: Colors.white,
       borderRadius: AppRadius.xl,
       clipBehavior: Clip.antiAlias,
@@ -263,5 +351,19 @@ class _EventCard extends StatelessWidget {
         ),
       ),
     );
+
+    if (!event.ended) return card;
+    return Opacity(
+      opacity: 0.5,
+      child: ColorFiltered(colorFilter: _grayscale, child: card),
+    );
   }
 }
+
+/// 흑백 필터(휘도 가중치).
+const _grayscale = ColorFilter.matrix([
+  0.2126, 0.7152, 0.0722, 0, 0, //
+  0.2126, 0.7152, 0.0722, 0, 0, //
+  0.2126, 0.7152, 0.0722, 0, 0, //
+  0, 0, 0, 1, 0, //
+]);

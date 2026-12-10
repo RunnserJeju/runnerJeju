@@ -1,4 +1,5 @@
-/// 커뮤니티 이벤트. 그림(선택) + 게시글. 노출 기간 필터는 서버가 한다.
+/// 커뮤니티 이벤트. 그림(선택) + 게시글. 노출 기간 필터는 서버가 한다 — 종료일이 지난
+/// 이벤트는 [ended]로 목록에 남는다(#148).
 class CommunityEvent {
   const CommunityEvent({
     required this.id,
@@ -8,6 +9,7 @@ class CommunityEvent {
     this.imageUrl,
     this.startsAt,
     this.endsAt,
+    this.ended = false,
   });
 
   final String id;
@@ -22,6 +24,9 @@ class CommunityEvent {
   final DateTime? startsAt;
   final DateTime? endsAt;
 
+  /// 종료일이 지났다. 목록에 회색으로 보이고 상세는 열지 않는다.
+  final bool ended;
+
   factory CommunityEvent.fromJson(Map<String, dynamic> json) => CommunityEvent(
     id: json['id'].toString(),
     title: json['title'] as String,
@@ -34,5 +39,6 @@ class CommunityEvent {
     endsAt: json['ends_at'] == null
         ? null
         : DateTime.parse(json['ends_at'] as String),
+    ended: json['ended'] as bool? ?? false,
   );
 }
