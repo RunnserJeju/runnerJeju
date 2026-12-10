@@ -597,6 +597,156 @@ export function deleteEventImage(id: string): Promise<CommunityEvent> {
   return request(`/admin/events/${id}/image`, { method: 'DELETE' })
 }
 
+// --- 커뮤니티 배너 --------------------------------------------------------
+
+/**
+ * 커뮤니티 탭 상단 배너. 기능에 묶이지 않고 link_url로 갈 곳을 정한다.
+ * 이미지가 없으면 앱에 안 뜬다.
+ */
+export interface CommunityBanner {
+  id: string
+  /** 운영툴 구분용 이름. 앱에는 이미지만 보인다. */
+  title: string
+  image_url: string | null
+  /** https://… 또는 앱 화면(app:challenge-run/{id}, app:running-week 등). */
+  link_url: string | null
+  starts_at: string | null
+  ends_at: string | null
+  is_active: boolean
+  visibility: CourseVisibility
+  sort_order: number
+  created_at: string
+  updated_at: string
+}
+
+export interface CommunityBannerPayload {
+  title: string
+  link_url: string | null
+  starts_at: string | null
+  ends_at: string | null
+  is_active: boolean
+  visibility: CourseVisibility
+}
+
+export function listCommunityBanners(): Promise<CommunityBanner[]> {
+  return request('/admin/community-banners')
+}
+
+export function reorderCommunityBanners(ids: string[]): Promise<CommunityBanner[]> {
+  return request('/admin/community-banners/order', {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ids }),
+  })
+}
+
+export function createCommunityBanner(payload: CommunityBannerPayload): Promise<CommunityBanner> {
+  return request('/admin/community-banners', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  })
+}
+
+export function updateCommunityBanner(
+  id: string,
+  payload: CommunityBannerPayload,
+): Promise<CommunityBanner> {
+  return request(`/admin/community-banners/${id}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  })
+}
+
+export function deleteCommunityBanner(id: string): Promise<void> {
+  return request(`/admin/community-banners/${id}`, { method: 'DELETE' })
+}
+
+export function setCommunityBannerImage(id: string, file: File): Promise<CommunityBanner> {
+  const form = new FormData()
+  form.set('file', file)
+  return request(`/admin/community-banners/${id}/image`, { method: 'PUT', body: form })
+}
+
+export function deleteCommunityBannerImage(id: string): Promise<CommunityBanner> {
+  return request(`/admin/community-banners/${id}/image`, { method: 'DELETE' })
+}
+
+// --- 챌린지런 ------------------------------------------------------------
+
+/** 챌린지런. apply_starts_at~ends_at 동안 앱에 보이고 신청을 받는다. 삭제는 없다(is_active로 끈다). */
+export interface ChallengeRun {
+  id: string
+  title: string
+  description: string | null
+  /** 신청을 마친 사람에게만 앱에 보이는 구매 링크. */
+  purchase_url: string | null
+  apply_starts_at: string
+  starts_at: string
+  ends_at: string
+  is_active: boolean
+  visibility: CourseVisibility
+  application_count: number
+  created_at: string
+  updated_at: string
+}
+
+export interface ChallengeRunPayload {
+  title: string
+  description: string | null
+  purchase_url: string | null
+  apply_starts_at: string
+  starts_at: string
+  ends_at: string
+  is_active: boolean
+  visibility: CourseVisibility
+}
+
+/** 공용 신청 폼 정보. fields는 answers의 키 순서(CSV 열 순서)다. */
+export interface ApplicationForm {
+  fields: string[]
+  consents: { key: string; version: number; title: string; text: string; required: boolean }[]
+}
+
+export interface ChallengeRunApplication {
+  id: string
+  user_id: string
+  nickname: string | null
+  email: string | null
+  answers: Record<string, string | number>
+  /** 동의 키 → {version, agreed_at}. */
+  agreements: Record<string, { version: number; agreed_at: string }>
+  expires_at: string
+  created_at: string
+}
+
+export function listChallengeRuns(): Promise<ChallengeRun[]> {
+  return request('/admin/challenge-runs')
+}
+
+export function createChallengeRun(payload: ChallengeRunPayload): Promise<ChallengeRun> {
+  return request('/admin/challenge-runs', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  })
+}
+
+export function updateChallengeRun(id: string, payload: ChallengeRunPayload): Promise<ChallengeRun> {
+  return request(`/admin/challenge-runs/${id}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  })
+}
+
+export function listChallengeRunApplications(
+  id: string,
+): Promise<{ form: ApplicationForm; applications: ChallengeRunApplication[] }> {
+  return request(`/admin/challenge-runs/${id}/applications`)
+}
+
 // --- 공지 ---------------------------------------------------------------
 
 /** 전체 목록(예약·만료 포함). 공개 GET /notices는 노출 중인 것만 주고 앱 JWT가 필요하다. */

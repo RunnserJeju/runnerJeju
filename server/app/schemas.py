@@ -891,6 +891,219 @@ class EventViewCount(BaseModel):
     viewers: int
 
 
+# --- 커뮤니티 배너 ----------------------------------------------------------
+
+# 커뮤니티 배너 링크로 고를 수 있는 앱 화면. 앱(app_shell.dart)이 아는 값만 받는다.
+# 챌린지런은 id가 붙는다: app:challenge-run/{uuid}.
+COMMUNITY_BANNER_APP_LINKS = (
+    "app:community",
+    "app:running-week",
+    "app:running",
+    "app:stamps",
+    "app:coupons",
+    "app:notifications",
+    "app:profile",
+)
+CHALLENGE_RUN_APP_LINK_PREFIX = "app:challenge-run/"
+
+
+def _check_banner_link(value: str | None) -> str | None:
+    if value is None or value.startswith(("http://", "https://")):
+        return value
+    if value in COMMUNITY_BANNER_APP_LINKS:
+        return value
+    if value.startswith(CHALLENGE_RUN_APP_LINK_PREFIX):
+        try:
+            uuid.UUID(value.removeprefix(CHALLENGE_RUN_APP_LINK_PREFIX))
+        except ValueError:
+            raise ValueError("챌린지런 링크가 올바르지 않아요.") from None
+        return value
+    raise ValueError("링크는 https:// 주소나 앱 화면이어야 해요.")
+
+
+class CommunityBannerCreate(BaseModel):
+    """커뮤니티 배너 작성. 이미지는 전용 엔드포인트로 올린다. 기간 null은 '제한 없음'이다."""
+
+    title: str = Field(min_length=1, max_length=200)
+    link_url: str | None = Field(default=None, max_length=500)
+    starts_at: datetime | None = None
+    ends_at: datetime | None = None
+    is_active: bool = True
+    visibility: Visibility = "admin"
+
+    @field_validator("link_url", mode="before")
+    @classmethod
+    def _blank_to_none(cls, value):
+        if isinstance(value, str):
+            value = value.strip()
+        return value or None
+
+    @field_validator("link_url")
+    @classmethod
+    def _check_link(cls, value: str | None) -> str | None:
+        return _check_banner_link(value)
+
+    @model_validator(mode="after")
+    def _check_period(self):
+        if self.starts_at and self.ends_at and self.ends_at < self.starts_at:
+            raise ValueError("노출 종료가 시작보다 빠를 수 없어요.")
+        return self
+
+
+class CommunityBannerUpdate(CommunityBannerCreate):
+    """수정(PATCH /admin/community-banners/{id}). 작성과 같은 필드로 전체를 교체한다."""
+
+
+class CommunityBannerOut(BaseModel):
+    """앱용. 노출 중이고 이미지가 있는 배너만 내려간다."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    image_url: str
+    link_url: str | None
+
+
+class AdminCommunityBannerOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    title: str
+    image_url: str | None
+    link_url: str | None
+    starts_at: datetime | None
+    ends_at: datetime | None
+    is_active: bool
+    visibility: Visibility
+    sort_order: int
+    created_at: datetime
+    updated_at: datetime
+
+
+class CommunityBannerOrder(BaseModel):
+    """배너 순서 저장(PUT /admin/community-banners/order). 배너 전부의 id를 보여줄 순서대로."""
+
+    ids: list[uuid.UUID]
+
+
+# --- 챌린지런 ---------------------------------------------------------------
+
+
+class FormConsentOut(BaseModel):
+    key: str
+    version: int
+    title: str
+    text: str
+    required: bool
+
+
+class FormOut(BaseModel):
+    """공용 신청 폼 정보(app.forms.FormSpec.to_out). 앱은 fields 순서대로 입력 칸을 그린다."""
+
+    fields: list[str]
+    consents: list[FormConsentOut]
+
+
+class ChallengeRunOut(BaseModel):
+    """앱용. purchase_url은 신청한 사람에게만 채워진다."""
+
+    id: uuid.UUID
+    title: str
+    description: str | None
+    apply_starts_at: datetime
+    starts_at: datetime
+    ends_at: datetime
+    applied: bool
+    purchase_url: str | None
+    form: FormOut
+
+
+class ApplicationCreate(BaseModel):
+    """공용 신청 폼 제출. answers는 폼 항목 키 → 값, agreements는 동의 키 → 앱이 보여준 버전.
+
+    값 검증은 기능의 폼 정의(app.forms)로 라우터가 한다 — 폼마다 항목이 달라서다.
+    """
+
+    answers: dict[str, object]
+    agreements: dict[str, int]
+
+
+class ChallengeRunCreate(BaseModel):
+    """운영툴 등록·수정. 신청 기간은 apply_starts_at부터 ends_at까지다."""
+
+    title: str = Field(min_length=1, max_length=200)
+    description: str | None = None
+    purchase_url: str | None = Field(default=None, max_length=500)
+    apply_starts_at: AwareDatetime
+    starts_at: AwareDatetime
+    ends_at: AwareDatetime
+    is_active: bool = True
+    visibility: Visibility = "admin"
+
+    @field_validator("description", "purchase_url", mode="before")
+    @classmethod
+    def _blank_to_none(cls, value):
+        if isinstance(value, str):
+            value = value.strip()
+        return value or None
+
+    @field_validator("purchase_url")
+    @classmethod
+    def _check_url(cls, value: str | None) -> str | None:
+        if value is None or value.startswith(("http://", "https://")):
+            return value
+        raise ValueError("구매 링크는 http:// 또는 https://로 시작해야 해요.")
+
+    @model_validator(mode="after")
+    def _check_period(self):
+        if self.starts_at < self.apply_starts_at:
+            raise ValueError("챌린지 시작이 신청 시작보다 빠를 수 없어요.")
+        if self.ends_at <= self.starts_at:
+            raise ValueError("챌린지 종료는 시작보다 늦어야 해요.")
+        return self
+
+
+class ChallengeRunUpdate(ChallengeRunCreate):
+    """수정(PATCH /admin/challenge-runs/{id}). 작성과 같은 필드로 전체를 교체한다."""
+
+
+class AdminChallengeRunOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    title: str
+    description: str | None
+    purchase_url: str | None
+    apply_starts_at: datetime
+    starts_at: datetime
+    ends_at: datetime
+    is_active: bool
+    visibility: Visibility
+    application_count: int = 0
+    created_at: datetime
+    updated_at: datetime
+
+
+class AdminApplicationOut(BaseModel):
+    """신청자 한 명. 앱 계정의 닉네임·이메일을 같이 준다(탈퇴했으면 None)."""
+
+    id: uuid.UUID
+    user_id: str
+    nickname: str | None
+    email: str | None
+    answers: dict
+    agreements: dict
+    expires_at: datetime
+    created_at: datetime
+
+
+class AdminApplicationListOut(BaseModel):
+    """신청자 목록. form으로 answers의 항목 순서를 알 수 있다(CSV 열 순서)."""
+
+    form: FormOut
+    applications: list[AdminApplicationOut]
+
+
 # --- 회원 (운영자 조회) ---------------------------------------------------
 # 운영 웹이 가입 회원을 조회한다. 조회 전용 — 상태/제재/러닝은 범위 밖.
 # "완주 코스 = 획득 스탬프"다(스탬프는 코스 완주로만, 유저·코스당 1개 발급).

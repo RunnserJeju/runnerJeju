@@ -15,11 +15,13 @@ import '../api/stamp_api.dart';
 import '../api/user_log_api.dart';
 import '../api/verification_api.dart';
 import '../config/app_config.dart';
+import '../features/challenge_run/challenge_run_service.dart';
 import '../features/running_week/running_week_service.dart';
 import '../network/api_client.dart';
 import '../network/client_context_interceptor.dart';
 import 'app_settings_service.dart';
 import 'auth_service.dart';
+import 'community_banner_service.dart';
 import 'coupon_service.dart';
 import 'course_service.dart';
 import 'crash_reporter.dart';
@@ -110,6 +112,14 @@ class Services {
 
   /// 러닝위크(커뮤니티 상단 배너, 빙고).
   late final RunningWeekService runningWeek = RunningWeekService(apiClient);
+
+  /// 커뮤니티 상단 배너(러닝위크 배너와 함께 캐러셀로 보인다).
+  late final CommunityBannerService communityBanner = CommunityBannerService(
+    apiClient,
+  );
+
+  /// 챌린지런(참가 신청, 신청 뒤 구매 링크).
+  late final ChallengeRunService challengeRun = ChallengeRunService(apiClient);
   late final StampService stamp = StampService(StampApi(apiClient));
 
   /// 내 쿠폰(마이페이지, 완주 직후 획득 연출).

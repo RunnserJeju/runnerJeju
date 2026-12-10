@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
+import '../features/challenge_run/challenge_run.dart';
 import '../models/course_partner.dart';
 import '../models/run_record.dart';
 import '../models/user_log.dart';
@@ -67,6 +68,12 @@ class _AppShellState extends State<AppShell> {
     }
     // 러닝·결과 화면이 떠 있으면 옮기지 않는다 — 화면을 걷으면 달리던 러닝 화면이 닫힌다.
     if (Services.instance.runFlow.isOpen) return;
+    _openAppLink(tap.link);
+  }
+
+  /// 앱 화면 링크(app:…)를 연다. 알림과 커뮤니티 배너가 쓴다.
+  /// 모르는 키(새 화면을 모르는 옛 앱)와 빈 링크는 홈으로 간다.
+  void _openAppLink(String? link) {
     final navigator = Navigator.of(context)..popUntil((route) => route.isFirst);
     void push(String name, Widget screen) => navigator.push(
       MaterialPageRoute(
@@ -74,7 +81,14 @@ class _AppShellState extends State<AppShell> {
         builder: (_) => screen,
       ),
     );
-    switch (tap.link) {
+    if (link != null && link.startsWith(challengeRunLinkPrefix)) {
+      setState(() => _index = _communityTab);
+      _communityKey.currentState?.openChallengeRun(
+        link.substring(challengeRunLinkPrefix.length),
+      );
+      return;
+    }
+    switch (link) {
       case 'app:notifications':
         setState(() => _index = _homeTab);
         push('notification', const NotificationScreen());
@@ -219,6 +233,7 @@ class _AppShellState extends State<AppShell> {
         key: _communityKey,
         onOpenCourse: (courseId) =>
             _openCourse(courseId, LogSource.runningWeek),
+        onOpenAppLink: _openAppLink,
       ),
       RunningScreen(
         key: _runningKey,

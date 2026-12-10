@@ -11,6 +11,8 @@ require_admin_session으로 보호된다 — 개별 엔드포인트에 가드를
 from fastapi import APIRouter, Depends
 
 from app.admin import (
+    challenge_runs,
+    community_banners,
     coupons,
     courses,
     events,
@@ -48,5 +50,7 @@ admin_router.include_router(rewards.router)
 admin_router.include_router(geo.router)
 admin_router.include_router(partners.router)
 admin_router.include_router(home.router)
+admin_router.include_router(community_banners.router)
+admin_router.include_router(challenge_runs.router)
 
 __all__ = ["admin_router", "admin_auth_router"]
