@@ -128,7 +128,7 @@ class _ChallengeRunScreenState extends State<ChallengeRunScreen> {
             const SizedBox(height: 12),
             FilledButton(
               onPressed: () => _openPurchase(url),
-              child: const Text('스페셜 구매하러 가기'),
+              child: const Text('네스클 시크릿 구매 링크'),
             ),
           ],
         ],
@@ -137,28 +137,38 @@ class _ChallengeRunScreenState extends State<ChallengeRunScreen> {
   }
 }
 
-/// 챌린지 시작 전 안내. 스탬프판 자리에 음영 카드로 보인다.
+/// 챌린지 시작 전 안내. 스탬프판 미리보기 그림을 어둡게 깔고 오픈 날짜를 얹는다.
+///
+/// 그림은 이번 챌린지(NESCL) 시안을 앱 에셋으로 넣어 둔 임시본이다. 실제 스탬프판(배경·도장
+/// 이미지를 데이터로 받아 앱이 칸을 그림)은 완주 판정과 함께 만든다.
 class _OpenNotice extends StatelessWidget {
   const _OpenNotice({required this.startsAt});
+
+  static const _previewAsset = 'assets/images/challenge_run_board_preview.png';
 
   final DateTime startsAt;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      height: 160,
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        color: AppColors.inkSoft.withValues(alpha: 0.85),
-        borderRadius: AppRadius.lg,
-      ),
-      child: Text(
-        '${startsAt.month}월 ${startsAt.day}일 오픈 예정입니다',
-        style: const TextStyle(
-          color: Colors.white,
-          fontSize: 17,
-          fontWeight: FontWeight.w700,
-        ),
+    return ClipRRect(
+      borderRadius: AppRadius.lg,
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          Image.asset(_previewAsset, width: double.infinity, fit: BoxFit.cover),
+          // 그림이 흐릿한 시안이라 음영을 짙게 둔다 — 무엇이 있는지만 보이면 된다.
+          Positioned.fill(
+            child: ColoredBox(color: Colors.black.withValues(alpha: 0.6)),
+          ),
+          Text(
+            '${startsAt.month}월 ${startsAt.day}일 오픈 예정입니다',
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 18,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -177,7 +187,7 @@ class _AppliedBadge extends StatelessWidget {
         borderRadius: AppRadius.md,
       ),
       child: const Text(
-        '참가 신청을 마쳤어요',
+        '신청이 완료되었습니다',
         style: TextStyle(
           fontSize: 15,
           fontWeight: FontWeight.w700,

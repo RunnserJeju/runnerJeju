@@ -3,11 +3,18 @@
 /// 어떤 항목을 받을지([fields])와 동의 문구([consents])는 서버가 정하고, 항목별 입력 칸은
 /// 앱 공용 폼 위젯(widgets/application_form.dart)이 키로 그린다.
 class ApplicationFormSpec {
-  const ApplicationFormSpec({required this.fields, required this.consents});
+  const ApplicationFormSpec({
+    required this.fields,
+    required this.consents,
+    this.regions = const [],
+  });
 
-  /// 입력 항목 키(name, phone, gender, age, residence …). 이 순서로 그린다.
+  /// 입력 항목 키(name, phone, gender, age, region …). 이 순서로 그린다.
   final List<String> fields;
   final List<FormConsent> consents;
+
+  /// 지역 선택지(region 항목을 받을 때만). 서버 app/forms.REGIONS와 같다.
+  final List<RegionOption> regions;
 
   factory ApplicationFormSpec.fromJson(Map<String, dynamic> json) =>
       ApplicationFormSpec(
@@ -19,7 +26,27 @@ class ApplicationFormSpec {
           for (final consent in (json['consents'] as List? ?? const []))
             FormConsent.fromJson(consent as Map<String, dynamic>),
         ],
+        regions: [
+          for (final region
+              in ((json['options'] as Map?)?['region'] as List? ?? const []))
+            RegionOption.fromJson(region as Map<String, dynamic>),
+        ],
       );
+}
+
+/// 시·도 하나와 그 아래 시·군. [children]이 비어 있으면(특별시·광역시) 시·도까지만 고른다.
+class RegionOption {
+  const RegionOption({required this.name, required this.children});
+
+  final String name;
+  final List<String> children;
+
+  factory RegionOption.fromJson(Map<String, dynamic> json) => RegionOption(
+    name: json['name'] as String,
+    children: [
+      for (final child in (json['children'] as List? ?? const [])) child as String,
+    ],
+  );
 }
 
 /// 동의 항목 하나. 신청할 때 본 [version]을 함께 보낸다 — 그새 문구가 바뀌었으면 서버가 409로

@@ -25,7 +25,7 @@ ANSWERS = {
     "phone": "010-1234-5678",
     "gender": "male",
     "age": 30,
-    "residence": "jeju",
+    "region": "경기도 화성시",
 }
 AGREED = {"privacy": 1, "location": 1}
 
@@ -40,8 +40,37 @@ def test_validate_answers_normalizes():
         "phone": "01012345678",
         "gender": "male",
         "age": 30,
-        "residence": "jeju",
+        "region": "경기도 화성시",
     }
+
+
+@pytest.mark.parametrize("region", ["서울특별시", "제주특별자치도 서귀포시", " 경기도 화성시 "])
+def test_region_accepts(region):
+    result = forms.validate_answers(forms.CHALLENGE_RUN_FORM, {**ANSWERS, "region": region})
+    assert result["region"] == region.strip()
+
+
+@pytest.mark.parametrize(
+    "region",
+    [
+        "경기도",  # 도는 시·군까지 골라야 한다
+        "서울특별시 강남구",  # 특별시는 시·도까지만
+        "경기도 제주시",
+        "서울",
+        "jeju",
+    ],
+)
+def test_region_rejects(region):
+    with pytest.raises(forms.FormError, match="지역"):
+        forms.validate_answers(forms.CHALLENGE_RUN_FORM, {**ANSWERS, "region": region})
+
+
+def test_form_out_carries_region_options():
+    out = forms.CHALLENGE_RUN_FORM.to_out()
+    regions = out["options"]["region"]
+    assert regions[0] == {"name": "제주특별자치도", "children": ["제주시", "서귀포시"]}
+    assert {"name": "서울특별시", "children": []} in regions
+    assert len(regions) == 17
 
 
 @pytest.mark.parametrize(
@@ -53,7 +82,7 @@ def test_validate_answers_normalizes():
         {"age": 0},
         {"age": True},
         {"age": "30"},
-        {"residence": "seoul"},
+        {"region": "seoul"},
     ],
 )
 def test_validate_answers_rejects_bad_values(override):
@@ -166,7 +195,7 @@ def test_detail_hides_purchase_url_until_applied(applied_users):
     out = challenge_router.get_challenge_run(challenge.id, db, "u1", False)
     assert out["applied"] is False
     assert out["purchase_url"] is None
-    assert out["form"]["fields"] == list(forms.BASIC_FIELDS)
+    assert out["form"]["fields"] == list(forms.CHALLENGE_RUN_FIELDS)
     assert [c["key"] for c in out["form"]["consents"]] == ["privacy", "location"]
 
     applied_users.add((challenge.id, "u1"))

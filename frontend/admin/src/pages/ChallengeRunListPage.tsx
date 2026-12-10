@@ -47,6 +47,7 @@ const FIELD_LABEL: Record<string, string> = {
   gender: '성별',
   age: '나이',
   residence: '거주지',
+  region: '지역',
 }
 const VALUE_LABEL: Record<string, Record<string, string>> = {
   gender: { male: '남', female: '여' },
@@ -74,7 +75,7 @@ function toLocalInput(iso: string | null): string {
 
 /**
  * 챌린지런 관리. 신청 시작부터 종료까지 앱에 보이고 신청을 받는다. 커뮤니티 상단에 띄우려면
- * '커뮤니티 배너'에서 이 챌린지로 연결한 배너를 따로 만든다. 표에서 고른 챌린지의 신청자가 아래에 나온다.
+ * '커뮤니티(이벤트)' 메뉴의 커뮤니티 배너에서 이 챌린지로 연결한 배너를 따로 만든다. 표에서 고른 챌린지의 신청자가 아래에 나온다.
  */
 export default function ChallengeRunListPage({ onUnauthorized }: Props) {
   const [challenges, setChallenges] = useState<ChallengeRun[] | null>(null)
@@ -112,7 +113,7 @@ export default function ChallengeRunListPage({ onUnauthorized }: Props) {
         <button onClick={() => setEditing('new')}>+ 챌린지 추가</button>
       </div>
       <p className="muted page-desc">
-        신청 시작부터 챌린지 종료까지 앱에서 신청을 받아요. 커뮤니티 상단에 띄우려면 '커뮤니티 배너'에서
+        신청 시작부터 챌린지 종료까지 앱에서 신청을 받아요. 커뮤니티 상단에 띄우려면 '커뮤니티(이벤트)' 메뉴의 커뮤니티 배너에서
         이 챌린지로 연결한 배너를 만들어 주세요. 신청자가 생기면 지울 수 없어서 삭제는 없어요 — 노출을 꺼 주세요.
       </p>
       {error && <div className="error">{error}</div>}
@@ -461,7 +462,7 @@ function SecretLinkSection({ challenge, onSaved }: { challenge: ChallengeRun; on
     <div className="card" style={{ marginTop: 16 }}>
       <h3 style={{ marginTop: 0 }}>시크릿 링크 — {challenge.title}</h3>
       <p className="muted">
-        참가 신청을 마친 사람에게만 앱에서 '스페셜 구매하러 가기' 버튼으로 보여요. 비우면 버튼이 사라져요.
+        참가 신청을 마친 사람에게만 앱에서 '네스클 시크릿 구매 링크' 버튼으로 보여요. 비우면 버튼이 사라져요.
       </p>
       {error && <div className="error">{error}</div>}
       {message && <div className="notice">{message}</div>}

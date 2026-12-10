@@ -1001,6 +1001,8 @@ class FormOut(BaseModel):
     """공용 신청 폼 정보(app.forms.FormSpec.to_out). 앱은 fields 순서대로 입력 칸을 그린다."""
 
     fields: list[str]
+    # 선택지를 서버가 정하는 항목만(region: [{name: 시·도, children: [시·군…]}]).
+    options: dict[str, object] = {}
     consents: list[FormConsentOut]
 
 

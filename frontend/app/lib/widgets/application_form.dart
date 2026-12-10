@@ -39,12 +39,17 @@ const _labels = <String, String>{
   'gender': '성별',
   'age': '나이',
   'residence': '거주지',
+  'region': '지역',
 };
 
 class _ApplicationFormViewState extends State<ApplicationFormView> {
   final _formKey = GlobalKey<FormState>();
   final Map<String, TextEditingController> _text = {};
   final Map<String, String> _chosen = {};
+
+  /// 지역: 고른 시·도와 시·군. 시·군이 없는 시·도면 시·도만으로 완성이다.
+  RegionOption? _sido;
+  String? _sigungu;
   final Set<String> _agreed = {};
   bool _submitting = false;
 
@@ -66,11 +71,21 @@ class _ApplicationFormViewState extends State<ApplicationFormView> {
   TextEditingController _controller(String key) =>
       _text.putIfAbsent(key, TextEditingController.new);
 
+  /// 저장할 지역 값('서울특별시', '경기도 화성시'). 아직 다 고르지 않았으면 null.
+  String? get _region {
+    final sido = _sido;
+    if (sido == null) return null;
+    if (sido.children.isEmpty) return sido.name;
+    final sigungu = _sigungu;
+    return sigungu == null ? null : '${sido.name} $sigungu';
+  }
+
   bool get _canSubmit =>
       !_submitting &&
       widget.spec.fields
           .where(_choices.containsKey)
           .every(_chosen.containsKey) &&
+      (!widget.spec.fields.contains('region') || _region != null) &&
       widget.spec.consents
           .where((c) => c.required)
           .every((c) => _agreed.contains(c.key));
@@ -81,6 +96,8 @@ class _ApplicationFormViewState extends State<ApplicationFormView> {
     for (final key in widget.spec.fields) {
       if (_choices.containsKey(key)) {
         answers[key] = _chosen[key]!;
+      } else if (key == 'region') {
+        answers[key] = _region!;
       } else if (key == 'age') {
         answers[key] = int.parse(_controller(key).text);
       } else {
@@ -164,6 +181,8 @@ class _ApplicationFormViewState extends State<ApplicationFormView> {
       );
     }
     switch (key) {
+      case 'region':
+        return _regionField();
       case 'phone':
         return TextFormField(
           controller: _controller(key),
@@ -202,6 +221,80 @@ class _ApplicationFormViewState extends State<ApplicationFormView> {
     }
   }
 
+  /// 지역: 시·도를 고르고, 도면 시·군까지 고른다. 목록은 아래에서 올라오는 시트로 보여준다.
+  Widget _regionField() {
+    final sido = _sido;
+    return Row(
+      children: [
+        Expanded(
+          child: _PickerButton(
+            text: sido?.name,
+            hint: '시·도',
+            onTap: () async {
+              final picked = await _pick(
+                '시·도',
+                [for (final region in widget.spec.regions) region.name],
+              );
+              if (picked == null || picked == sido?.name) return;
+              setState(() {
+                _sido = widget.spec.regions.firstWhere((r) => r.name == picked);
+                _sigungu = null;
+              });
+            },
+          ),
+        ),
+        if (sido != null && sido.children.isNotEmpty) ...[
+          const SizedBox(width: 8),
+          Expanded(
+            child: _PickerButton(
+              text: _sigungu,
+              hint: '시·군',
+              onTap: () async {
+                final picked = await _pick('시·군', sido.children);
+                if (picked != null) setState(() => _sigungu = picked);
+              },
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+
+  Future<String?> _pick(String title, List<String> options) =>
+      showModalBottomSheet<String>(
+        context: context,
+        isScrollControlled: true,
+        builder: (sheetContext) => SafeArea(
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              maxHeight: MediaQuery.sizeOf(sheetContext).height * 0.6,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 20, 20, 8),
+                  child: Text(title, style: AppText.sectionTitle),
+                ),
+                Flexible(
+                  child: ListView(
+                    shrinkWrap: true,
+                    children: [
+                      for (final option in options)
+                        ListTile(
+                          title: Text(option),
+                          onTap: () => Navigator.of(sheetContext).pop(option),
+                        ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+
   Widget _consentText(String text) => Container(
     padding: const EdgeInsets.all(14),
     decoration: BoxDecoration(color: AppColors.paper, borderRadius: AppRadius.md),
@@ -215,4 +308,40 @@ class _ApplicationFormViewState extends State<ApplicationFormView> {
     padding: const EdgeInsets.only(top: 18, bottom: 8),
     child: Text(text, style: AppText.label),
   );
+}
+
+/// 지역 고르기 칸. 고른 값이 없으면 [hint]를 흐리게 보여준다.
+class _PickerButton extends StatelessWidget {
+  const _PickerButton({required this.text, required this.hint, required this.onTap});
+
+  final String? text;
+  final String hint;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return OutlinedButton(
+      onPressed: onTap,
+      style: OutlinedButton.styleFrom(
+        minimumSize: const Size.fromHeight(48),
+        alignment: Alignment.centerLeft,
+        padding: const EdgeInsets.symmetric(horizontal: 14),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              text ?? hint,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: text == null ? AppColors.textFaint : AppColors.ink,
+                fontSize: 15,
+              ),
+            ),
+          ),
+          const Icon(Icons.expand_more, color: AppColors.iconSubtle),
+        ],
+      ),
+    );
+  }
 }

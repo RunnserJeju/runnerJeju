@@ -105,7 +105,7 @@ export default function EventListPage({ onUnauthorized }: Props) {
   return (
     <>
       <div className="page-head">
-        <h2>이벤트</h2>
+        <h3 style={{ margin: 0 }}>이벤트</h3>
         <button onClick={() => setEditing('new')}>+ 이벤트 추가</button>
       </div>
       <p className="muted page-desc">

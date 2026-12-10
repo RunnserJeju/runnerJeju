@@ -137,12 +137,11 @@ export default function CommunityBannerListPage({ onUnauthorized }: Props) {
   return (
     <>
       <div className="page-head">
-        <h2>커뮤니티 배너</h2>
+        <h3 style={{ margin: 0 }}>커뮤니티 배너</h3>
         <button onClick={() => setEditing('new')}>+ 배너 추가</button>
       </div>
       <p className="muted page-desc">
-        앱 커뮤니티 탭 맨 위 캐러셀에 이 순서로 보여요(진행 중인 러닝위크 배너가 있으면 그게 맨 앞).
-        이미지를 올려야 앱에 떠요.
+        앱 커뮤니티 탭 맨 위에 정렬 순서대로 노출됩니다.
       </p>
       {error && <div className="error">{error}</div>}
       {banners == null && !error && <p className="muted">불러오는 중…</p>}
