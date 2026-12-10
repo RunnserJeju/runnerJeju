@@ -16,6 +16,7 @@ import '../theme/app_theme.dart';
 import 'community/community_screen.dart';
 import 'home/home_screen.dart';
 import 'notification/notification_screen.dart';
+import 'onboarding/location_intro_screen.dart';
 import 'profile/coupon_list_screen.dart';
 import 'profile/profile_screen.dart';
 import 'run/run_result_screen.dart';
@@ -52,7 +53,38 @@ class _AppShellState extends State<AppShell> {
     Services.instance.runRecovery.begin();
     WidgetsBinding.instance.addPostFrameCallback((_) => _recoverPendingRun());
     Services.instance.push.onTap = _openPush;
-    unawaited(Services.instance.push.start());
+    Services.instance.startupPermissions.begin();
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => _askStartupPermissions(),
+    );
+  }
+
+  /// 시작 직후 권한을 하나씩 묻는다: 위치 설명 화면(필요할 때만) → 위치 OS 팝업 → 알림 OS
+  /// 팝업. OS 권한 요청이 겹치면 안드로이드가 나중 것을 묻지도 않고 거부로 돌려줄 수 있다.
+  /// 실행 시 공지 팝업은 위치 단계가 끝나길 기다린다(StartupPermissions.done).
+  Future<void> _askStartupPermissions() async {
+    final startup = Services.instance.startupPermissions;
+    try {
+      // 지난 러닝 복구 화면이 뜨는 실행이면 설명 화면은 다음 실행으로 미룬다.
+      final recovering = await Services.instance.runRecovery.takesOverLaunch;
+      if (!recovering && mounted && await startup.needsLocationIntro()) {
+        await startup.markLocationIntroShown();
+        if (mounted) {
+          await Navigator.of(context).push(
+            MaterialPageRoute(
+              settings: const RouteSettings(name: 'location_intro'),
+              fullscreenDialog: true,
+              builder: (_) => const LocationIntroScreen(),
+            ),
+          );
+        }
+      }
+    } catch (_) {
+      // 권한 안내가 실패해도 앱은 뜬다.
+    } finally {
+      startup.finish();
+    }
+    if (mounted) await Services.instance.push.start();
   }
 
   static const _homeTab = 0;
@@ -228,8 +260,7 @@ class _AppShellState extends State<AppShell> {
         onOpenCourse: (courseId) => _openCourse(courseId, LogSource.home),
         onOpenPartner: (partner) => _openPartner(partner, LogSource.home),
         onOpenRunningWeek: _returnToRunningWeek,
-        onOpenChallengeRun: (id) =>
-            _openAppLink('$challengeRunLinkPrefix$id'),
+        onOpenChallengeRun: (id) => _openAppLink('$challengeRunLinkPrefix$id'),
       ),
       CommunityScreen(
         key: _communityKey,

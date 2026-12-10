@@ -42,6 +42,7 @@ import 'push_service.dart';
 import 'run_flow_presence.dart';
 import 'run_live_widget.dart';
 import 'run_journal.dart';
+import 'startup_permissions.dart';
 import 'run_recovery.dart';
 import 'run_service.dart';
 import 'run_submission.dart';
@@ -171,6 +172,11 @@ class Services {
   /// 앱이 아는 최신 현위치. 앱 시작 시 스트림을 열고([CurrentLocation.start],
   /// main.dart), 러닝 중에는 [runTracker]가 스트림을 가져갔다 돌려준다.
   late final CurrentLocation currentLocation = CurrentLocation(location);
+
+  /// 앱 시작 직후 권한 요청 순서(위치 설명 → 위치 → 알림).
+  late final StartupPermissions startupPermissions = StartupPermissions(
+    location,
+  );
 
   /// 코스 시작점까지의 길안내. 카카오맵 앱/웹을 띄우기만 하는 얇은 계층이다.
   late final KakaoMapLauncher kakaoMapLauncher = const KakaoMapLauncher();

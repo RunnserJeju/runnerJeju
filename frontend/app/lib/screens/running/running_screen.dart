@@ -201,6 +201,9 @@ class RunningScreenState extends State<RunningScreen> {
   @override
   void didUpdateWidget(covariant RunningScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (widget.isVisible && !oldWidget.isVisible && !_mapActivated) {
+      _askLocation();
+    }
     if (widget.isVisible) _mapActivated = true;
   }
 
@@ -209,10 +212,15 @@ class RunningScreenState extends State<RunningScreen> {
     super.initState();
     _searchFocus.addListener(_onSearchFocusChanged);
     _loadCourses();
-    // 권한을 아직 안 물어봤으면 여기서 묻는다 — 지도가 떠 있는 맥락이라
-    // 왜 필요한지 자명하다. 거부해도 지도는 제주 전체를 보여주면 된다.
-    unawaited(_currentLocation.ensureStarted());
+    if (widget.isVisible) _askLocation();
   }
+
+  /// 권한을 아직 안 물어봤으면 러닝 탭에 처음 들어올 때 묻는다 — 지도가 떠 있는 맥락이라
+  /// 왜 필요한지 자명하다. 거부해도 지도는 제주 전체를 보여주면 된다.
+  ///
+  /// initState에서 바로 묻지 않는다. 탭들은 IndexedStack이라 앱이 뜰 때 함께 만들어져서,
+  /// 그러면 로그인 직후 맥락 없이 OS 팝업이 뜨고 시작 권한 순서(AppShell)와도 겹친다.
+  void _askLocation() => unawaited(_currentLocation.ensureStarted());
 
   @override
   void dispose() {
