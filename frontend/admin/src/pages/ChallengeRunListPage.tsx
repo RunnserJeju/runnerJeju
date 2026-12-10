@@ -21,21 +21,27 @@ interface Props {
   onUnauthorized: () => void
 }
 
-type Status = 'hidden' | 'scheduled' | 'applying' | 'running' | 'ended'
+type Status = 'hidden' | 'scheduled' | 'applying' | 'closed' | 'running' | 'ended'
 
-/** 서버 routers/challenge_runs.is_visible과 같은 규칙에 진행 단계를 더했다. */
+/** 신청을 받는 마지막 시각. 신청 마감이 비면 챌린지 종료까지다(서버 is_accepting과 같다). */
+function applyClosesAt(challenge: ChallengeRun): Date {
+  return new Date(challenge.apply_ends_at ?? challenge.ends_at)
+}
+
+/** 서버 routers/challenge_runs.is_visible·is_accepting과 같은 규칙에 진행 단계를 더했다. */
 function statusOf(challenge: ChallengeRun, now: Date): Status {
   if (!challenge.is_active) return 'hidden'
   if (new Date(challenge.apply_starts_at) > now) return 'scheduled'
   if (new Date(challenge.ends_at) <= now) return 'ended'
-  if (new Date(challenge.starts_at) > now) return 'applying'
-  return 'running'
+  if (new Date(challenge.starts_at) <= now) return 'running'
+  return applyClosesAt(challenge) > now ? 'applying' : 'closed'
 }
 
 const STATUS_LABEL: Record<Status, string> = {
   hidden: '숨김',
   scheduled: '예약',
   applying: '신청 중',
+  closed: '신청 마감',
   running: '진행 중',
   ended: '종료',
 }
@@ -80,7 +86,7 @@ function toLocalInput(iso: string | null): string {
 export default function ChallengeRunListPage({ onUnauthorized }: Props) {
   const [challenges, setChallenges] = useState<ChallengeRun[] | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const [editing, setEditing] = useState<'new' | ChallengeRun | null>(null)
+  const [creating, setCreating] = useState(false)
   const [selectedId, setSelectedId] = useState<string | null>(null)
 
   const reload = useCallback(() => {
@@ -110,12 +116,8 @@ export default function ChallengeRunListPage({ onUnauthorized }: Props) {
     <>
       <div className="page-head">
         <h2>챌린지런</h2>
-        <button onClick={() => setEditing('new')}>+ 챌린지 추가</button>
+        <button onClick={() => setCreating(true)}>+ 챌린지 추가</button>
       </div>
-      <p className="muted page-desc">
-        신청 시작부터 챌린지 종료까지 앱에서 신청을 받아요. 커뮤니티 상단에 띄우려면 '커뮤니티(이벤트)' 메뉴의 커뮤니티 배너에서
-        이 챌린지로 연결한 배너를 만들어 주세요. 신청자가 생기면 지울 수 없어서 삭제는 없어요 — 노출을 꺼 주세요.
-      </p>
       {error && <div className="error">{error}</div>}
       {challenges == null && !error && <p className="muted">불러오는 중…</p>}
       {challenges && challenges.length === 0 && <p className="muted">등록된 챌린지가 없어요.</p>}
@@ -125,10 +127,9 @@ export default function ChallengeRunListPage({ onUnauthorized }: Props) {
             <tr>
               <th>제목</th>
               <th>상태</th>
-              <th>신청 시작</th>
-              <th>챌린지 기간</th>
+              <th>신청 기간</th>
+              <th>진행 기간</th>
               <th>신청자</th>
-              <th></th>
             </tr>
           </thead>
           <tbody>
@@ -151,22 +152,14 @@ export default function ChallengeRunListPage({ onUnauthorized }: Props) {
                       {STATUS_LABEL[status]}
                     </span>
                   </td>
-                  <td className="muted">{formatDateTime(challenge.apply_starts_at)}</td>
+                  <td className="muted">
+                    {formatDateTime(challenge.apply_starts_at)} ~{' '}
+                    {formatDateTime(applyClosesAt(challenge).toISOString())}
+                  </td>
                   <td className="muted">
                     {formatDateTime(challenge.starts_at)} ~ {formatDateTime(challenge.ends_at)}
                   </td>
                   <td>{challenge.application_count.toLocaleString()}명</td>
-                  <td>
-                    <button
-                      className="secondary small"
-                      onClick={(e) => {
-                        e.stopPropagation()
-                        setEditing(challenge)
-                      }}
-                    >
-                      수정
-                    </button>
-                  </td>
                 </tr>
               )
             })}
@@ -174,6 +167,13 @@ export default function ChallengeRunListPage({ onUnauthorized }: Props) {
         </table>
       )}
 
+      {selected && (
+        <SettingsSection
+          key={`settings-${selected.id}-${selected.updated_at}`}
+          challenge={selected}
+          onSaved={reload}
+        />
+      )}
       {selected && (
         <SecretLinkSection
           key={`link-${selected.id}-${selected.updated_at}`}
@@ -183,13 +183,12 @@ export default function ChallengeRunListPage({ onUnauthorized }: Props) {
       )}
       {selected && <ApplicationSection key={selected.id} challenge={selected} />}
 
-      {editing && (
-        <ChallengeModal
-          challenge={editing === 'new' ? null : editing}
-          onClose={() => setEditing(null)}
-          onSaved={(saved) => {
-            setEditing(saved)
-            setSelectedId(saved.id)
+      {creating && (
+        <CreateModal
+          onClose={() => setCreating(false)}
+          onCreated={(created) => {
+            setCreating(false)
+            setSelectedId(created.id)
             reload()
           }}
         />
@@ -201,8 +200,8 @@ export default function ChallengeRunListPage({ onUnauthorized }: Props) {
 interface ChallengeValues {
   title: string
   description: string
-  purchaseUrl: string
   applyStartsAt: string
+  applyEndsAt: string
   startsAt: string
   endsAt: string
   isActive: boolean
@@ -213,8 +212,8 @@ function valuesFrom(challenge: ChallengeRun | null): ChallengeValues {
   return {
     title: challenge?.title ?? '',
     description: challenge?.description ?? '',
-    purchaseUrl: challenge?.purchase_url ?? '',
     applyStartsAt: toLocalInput(challenge?.apply_starts_at ?? null),
+    applyEndsAt: toLocalInput(challenge?.apply_ends_at ?? null),
     startsAt: toLocalInput(challenge?.starts_at ?? null),
     endsAt: toLocalInput(challenge?.ends_at ?? null),
     isActive: challenge?.is_active ?? true,
@@ -222,192 +221,236 @@ function valuesFrom(challenge: ChallengeRun | null): ChallengeValues {
   }
 }
 
-function ChallengeModal({
-  challenge,
-  onClose,
-  onSaved,
-}: {
-  challenge: ChallengeRun | null
-  onClose: () => void
-  onSaved: (challenge: ChallengeRun) => void
-}) {
-  const [values, setValues] = useState(() => valuesFrom(challenge))
-  const [savedKey, setSavedKey] = useState(() => snapshot(valuesFrom(challenge)))
-  const [message, setMessage] = useState<string | null>(null)
-  const [error, setError] = useState<string | null>(null)
-  const [saving, setSaving] = useState(false)
-
-  const set = (patch: Partial<ChallengeValues>) => {
-    setValues((prev) => ({ ...prev, ...patch }))
-    setMessage(null)
+/**
+ * 입력값을 검사해 페이로드로 만든다. 틀리면 사용자에게 보일 문장. 서버 ChallengeRunCreate와 같은 규칙.
+ * 구매 링크는 이 폼에서 다루지 않는다 — 시크릿 링크 섹션이 맡고, 여기서는 지금 값을 그대로 보낸다.
+ */
+function toPayload(values: ChallengeValues, purchaseUrl: string | null): ChallengeRunPayload | string {
+  if (!values.title.trim()) return '제목을 입력해 주세요.'
+  if (!values.applyStartsAt || !values.startsAt || !values.endsAt) {
+    return '신청 시작과 진행 기간(시작·종료)을 모두 정해 주세요.'
   }
+  const applyStart = new Date(values.applyStartsAt)
+  const applyEnd = values.applyEndsAt ? new Date(values.applyEndsAt) : null
+  const start = new Date(values.startsAt)
+  const end = new Date(values.endsAt)
+  if (start < applyStart) return '진행 시작이 신청 시작보다 빠를 수 없어요.'
+  if (end <= start) return '진행 종료는 시작보다 늦어야 해요.'
+  if (applyEnd && applyEnd <= applyStart) return '신청 마감은 신청 시작보다 늦어야 해요.'
+  if (applyEnd && applyEnd > end) return '신청 마감이 진행 종료보다 늦을 수 없어요.'
+  return {
+    title: values.title.trim(),
+    description: values.description.trim() || null,
+    purchase_url: purchaseUrl,
+    apply_starts_at: applyStart.toISOString(),
+    apply_ends_at: applyEnd ? applyEnd.toISOString() : null,
+    starts_at: start.toISOString(),
+    ends_at: end.toISOString(),
+    is_active: values.isActive,
+    visibility: values.visibility,
+  }
+}
 
-  const dirty = snapshot(values) !== savedKey ? ['내용'] : []
+/** 제목·소개·신청 기간·진행 기간·노출 입력 칸. 등록 모달과 설정 섹션이 같이 쓴다. */
+function ChallengeFields({
+  values,
+  onChange,
+}: {
+  values: ChallengeValues
+  onChange: (patch: Partial<ChallengeValues>) => void
+}) {
+  return (
+    <>
+      <div className="field">
+        <label htmlFor="cr-title">
+          제목 <span className="hint">앱 챌린지 화면 상단에 보여요</span>
+        </label>
+        <input
+          id="cr-title"
+          maxLength={200}
+          value={values.title}
+          onChange={(e) => onChange({ title: e.target.value })}
+        />
+      </div>
+      <div className="field">
+        <label htmlFor="cr-description">
+          소개 <span className="hint">앱 챌린지 화면 본문. 선택</span>
+        </label>
+        <textarea
+          id="cr-description"
+          rows={6}
+          value={values.description}
+          onChange={(e) => onChange({ description: e.target.value })}
+        />
+      </div>
+      <div className="row">
+        <div className="field">
+          <label htmlFor="cr-apply-starts">
+            신청 시작 <span className="hint">이때부터 앱에 보여요</span>
+          </label>
+          <input
+            id="cr-apply-starts"
+            type="datetime-local"
+            value={values.applyStartsAt}
+            onChange={(e) => onChange({ applyStartsAt: e.target.value })}
+          />
+        </div>
+        <div className="field">
+          <label htmlFor="cr-apply-ends">
+            신청 마감 <span className="hint">비우면 진행 종료까지 받아요</span>
+          </label>
+          <input
+            id="cr-apply-ends"
+            type="datetime-local"
+            value={values.applyEndsAt}
+            onChange={(e) => onChange({ applyEndsAt: e.target.value })}
+          />
+        </div>
+      </div>
+      <div className="row">
+        <div className="field">
+          <label htmlFor="cr-starts">
+            진행 시작 <span className="hint">앱에 'O월 O일 오픈 예정'으로 보여요</span>
+          </label>
+          <input
+            id="cr-starts"
+            type="datetime-local"
+            value={values.startsAt}
+            onChange={(e) => onChange({ startsAt: e.target.value })}
+          />
+        </div>
+        <div className="field">
+          <label htmlFor="cr-ends">
+            진행 종료 <span className="hint">앱에서 내려가요</span>
+          </label>
+          <input
+            id="cr-ends"
+            type="datetime-local"
+            value={values.endsAt}
+            onChange={(e) => onChange({ endsAt: e.target.value })}
+          />
+        </div>
+      </div>
+      <div className="row">
+        <div className="field">
+          <label>
+            <input
+              type="checkbox"
+              checked={values.isActive}
+              onChange={(e) => onChange({ isActive: e.target.checked })}
+            />{' '}
+            앱에 노출
+          </label>
+        </div>
+        <div className="field">
+          <label htmlFor="cr-visibility">
+            공개 범위 <span className="hint">운영자: role=admin 계정에만 보여요</span>
+          </label>
+          <select
+            id="cr-visibility"
+            value={values.visibility}
+            onChange={(e) => onChange({ visibility: e.target.value as CourseVisibility })}
+          >
+            <option value="admin">운영자</option>
+            <option value="public">전체 공개</option>
+          </select>
+        </div>
+      </div>
+    </>
+  )
+}
+
+/** 고른 챌린지의 설정. 페이지에 바로 두고 저장한다. */
+function SettingsSection({ challenge, onSaved }: { challenge: ChallengeRun; onSaved: () => void }) {
+  const [values, setValues] = useState(() => valuesFrom(challenge))
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [message, setMessage] = useState<string | null>(null)
+
+  const dirty = snapshot(values) !== snapshot(valuesFrom(challenge))
 
   const save = async () => {
     setError(null)
     setMessage(null)
-    if (!values.title.trim()) return setError('제목을 입력해 주세요.')
-    if (!values.applyStartsAt || !values.startsAt || !values.endsAt) {
-      return setError('신청 시작, 챌린지 시작·종료를 모두 정해 주세요.')
+    const payload = toPayload(values, challenge.purchase_url)
+    if (typeof payload === 'string') return setError(payload)
+    setSaving(true)
+    try {
+      await updateChallengeRun(challenge.id, payload)
+      setMessage('저장했어요.')
+      onSaved()
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : '저장에 실패했어요.')
+    } finally {
+      setSaving(false)
     }
-    const applyStart = new Date(values.applyStartsAt)
-    const start = new Date(values.startsAt)
-    const end = new Date(values.endsAt)
-    if (start < applyStart) return setError('챌린지 시작이 신청 시작보다 빠를 수 없어요.')
-    if (end <= start) return setError('챌린지 종료는 시작보다 늦어야 해요.')
-    const purchaseUrl = values.purchaseUrl.trim()
-    if (purchaseUrl && !/^https?:\/\//.test(purchaseUrl)) {
-      return setError('구매 링크는 https://로 시작해야 해요.')
-    }
+  }
 
-    const payload: ChallengeRunPayload = {
-      title: values.title.trim(),
-      description: values.description.trim() || null,
-      purchase_url: purchaseUrl || null,
-      apply_starts_at: applyStart.toISOString(),
-      starts_at: start.toISOString(),
-      ends_at: end.toISOString(),
-      is_active: values.isActive,
-      visibility: values.visibility,
-    }
+  return (
+    <div className="card" style={{ marginTop: 16 }}>
+      <h3 style={{ marginTop: 0 }}>챌린지 설정 — {challenge.title}</h3>
+      {error && <div className="error">{error}</div>}
+      {message && <div className="notice">{message}</div>}
+      <ChallengeFields
+        values={values}
+        onChange={(patch) => {
+          setValues((prev) => ({ ...prev, ...patch }))
+          setMessage(null)
+        }}
+      />
+      <div className="submit-row">
+        <button onClick={save} disabled={!dirty || saving}>
+          {saving ? '저장 중…' : '저장'}
+        </button>
+      </div>
+    </div>
+  )
+}
 
-    let latest: ChallengeRun | null = null
-    const snap = snapshot(values)
+function CreateModal({
+  onClose,
+  onCreated,
+}: {
+  onClose: () => void
+  onCreated: (challenge: ChallengeRun) => void
+}) {
+  const [values, setValues] = useState(() => valuesFrom(null))
+  const [error, setError] = useState<string | null>(null)
+  const [saving, setSaving] = useState(false)
+
+  const save = async () => {
+    setError(null)
+    const payload = toPayload(values, null)
+    if (typeof payload === 'string') return setError(payload)
+    let created: ChallengeRun | null = null
     const steps: SaveStep[] = [
       {
-        label: challenge ? '내용' : '등록',
+        label: '등록',
         run: async () => {
-          latest = challenge
-            ? await updateChallengeRun(challenge.id, payload)
-            : await createChallengeRun(payload)
-          setSavedKey(snap)
+          created = await createChallengeRun(payload)
         },
       },
     ]
-
     setSaving(true)
     const failure = await runSteps(steps)
     setSaving(false)
-    if (latest) onSaved(latest)
-    if (failure) {
-      setError(failure)
-      return
-    }
-    setMessage(challenge ? '저장했어요.' : '등록했어요.')
+    if (failure) return setError(failure)
+    if (created) onCreated(created)
   }
 
   return (
     <Modal
-      title={challenge ? `챌린지 수정 — ${challenge.title}` : '새 챌린지'}
+      title="새 챌린지"
       onClose={onClose}
       closable={!saving}
       footer={
-        <SaveFooter
-          dirty={dirty}
-          saving={saving}
-          error={error}
-          onSave={save}
-          label={challenge ? '저장' : '등록'}
-          alwaysEnabled={!challenge}
-        />
+        <SaveFooter dirty={[]} saving={saving} error={error} onSave={save} label="등록" alwaysEnabled />
       }
     >
-      {message && <div className="notice" style={{ marginTop: 0 }}>{message}</div>}
       <div className="card">
-        <div className="field">
-          <label htmlFor="cr-title">제목</label>
-          <input
-            id="cr-title"
-            maxLength={200}
-            value={values.title}
-            onChange={(e) => set({ title: e.target.value })}
-          />
-        </div>
-        <div className="field">
-          <label htmlFor="cr-description">
-            소개 <span className="hint">선택</span>
-          </label>
-          <textarea
-            id="cr-description"
-            rows={6}
-            value={values.description}
-            onChange={(e) => set({ description: e.target.value })}
-          />
-        </div>
-        <div className="field">
-          <label htmlFor="cr-purchase">
-            구매 링크 <span className="hint">신청을 마친 사람에게만 앱에서 보여요</span>
-          </label>
-          <input
-            id="cr-purchase"
-            maxLength={500}
-            placeholder="https://"
-            value={values.purchaseUrl}
-            onChange={(e) => set({ purchaseUrl: e.target.value })}
-          />
-        </div>
-        <div className="row">
-          <div className="field">
-            <label htmlFor="cr-apply-starts">
-              신청 시작 <span className="hint">이때부터 앱에 보여요</span>
-            </label>
-            <input
-              id="cr-apply-starts"
-              type="datetime-local"
-              value={values.applyStartsAt}
-              onChange={(e) => set({ applyStartsAt: e.target.value })}
-            />
-          </div>
-          <div className="field">
-            <label htmlFor="cr-starts">
-              챌린지 시작 <span className="hint">앱에 'O월 O일 오픈 예정'으로 보여요</span>
-            </label>
-            <input
-              id="cr-starts"
-              type="datetime-local"
-              value={values.startsAt}
-              onChange={(e) => set({ startsAt: e.target.value })}
-            />
-          </div>
-          <div className="field">
-            <label htmlFor="cr-ends">
-              챌린지 종료 <span className="hint">신청 마감, 앱에서 내려가요</span>
-            </label>
-            <input
-              id="cr-ends"
-              type="datetime-local"
-              value={values.endsAt}
-              onChange={(e) => set({ endsAt: e.target.value })}
-            />
-          </div>
-        </div>
-        <div className="row">
-          <div className="field">
-            <label>
-              <input
-                type="checkbox"
-                checked={values.isActive}
-                onChange={(e) => set({ isActive: e.target.checked })}
-              />{' '}
-              앱에 노출
-            </label>
-          </div>
-          <div className="field">
-            <label htmlFor="cr-visibility">
-              공개 범위 <span className="hint">운영자: role=admin 계정에만 보여요</span>
-            </label>
-            <select
-              id="cr-visibility"
-              value={values.visibility}
-              onChange={(e) => set({ visibility: e.target.value as CourseVisibility })}
-            >
-              <option value="admin">운영자</option>
-              <option value="public">전체 공개</option>
-            </select>
-          </div>
-        </div>
+        <ChallengeFields values={values} onChange={(patch) => setValues((prev) => ({ ...prev, ...patch }))} />
       </div>
+      <p className="muted">시크릿 링크는 등록한 뒤 아래 '시크릿 링크' 칸에서 넣어 주세요.</p>
     </Modal>
   )
 }
@@ -419,6 +462,7 @@ function payloadWithLink(challenge: ChallengeRun, purchaseUrl: string | null): C
     description: challenge.description,
     purchase_url: purchaseUrl,
     apply_starts_at: challenge.apply_starts_at,
+    apply_ends_at: challenge.apply_ends_at,
     starts_at: challenge.starts_at,
     ends_at: challenge.ends_at,
     is_active: challenge.is_active,
@@ -428,7 +472,7 @@ function payloadWithLink(challenge: ChallengeRun, purchaseUrl: string | null): C
 
 /**
  * 시크릿 링크(신청을 마친 사람에게만 앱에서 보이는 구매 링크)를 바로 넣고 바꾸는 칸.
- * 수정 모달의 '구매 링크'와 같은 값이다.
+ * 설정 섹션은 이 값을 건드리지 않는다(지금 값을 그대로 보낸다).
  */
 function SecretLinkSection({ challenge, onSaved }: { challenge: ChallengeRun; onSaved: () => void }) {
   const [value, setValue] = useState(challenge.purchase_url ?? '')

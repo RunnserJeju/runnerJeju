@@ -675,7 +675,7 @@ export function deleteCommunityBannerImage(id: string): Promise<CommunityBanner>
 
 // --- 챌린지런 ------------------------------------------------------------
 
-/** 챌린지런. apply_starts_at~ends_at 동안 앱에 보이고 신청을 받는다. 삭제는 없다(is_active로 끈다). */
+/** 챌린지런. apply_starts_at~ends_at 동안 앱에 보이고, apply_ends_at(비면 ends_at)까지 신청을 받는다. 삭제는 없다(is_active로 끈다). */
 export interface ChallengeRun {
   id: string
   title: string
@@ -683,6 +683,8 @@ export interface ChallengeRun {
   /** 신청을 마친 사람에게만 앱에 보이는 구매 링크. */
   purchase_url: string | null
   apply_starts_at: string
+  /** 신청 마감. null이면 챌린지 종료(ends_at)까지 받는다. */
+  apply_ends_at: string | null
   starts_at: string
   ends_at: string
   is_active: boolean
@@ -697,6 +699,7 @@ export interface ChallengeRunPayload {
   description: string | null
   purchase_url: string | null
   apply_starts_at: string
+  apply_ends_at: string | null
   starts_at: string
   ends_at: string
   is_active: boolean

@@ -35,6 +35,7 @@ def _apply(challenge: ChallengeRun, payload: ChallengeRunCreate) -> None:
     challenge.description = payload.description
     challenge.purchase_url = payload.purchase_url
     challenge.apply_starts_at = payload.apply_starts_at
+    challenge.apply_ends_at = payload.apply_ends_at
     challenge.starts_at = payload.starts_at
     challenge.ends_at = payload.ends_at
     challenge.is_active = payload.is_active

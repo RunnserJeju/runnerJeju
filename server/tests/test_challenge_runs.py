@@ -131,6 +131,7 @@ def _challenge(**over) -> ChallengeRun:
         description="매주 5km",
         purchase_url="https://shop.example.com/special",
         apply_starts_at=NOW - DAY,
+        apply_ends_at=None,
         starts_at=NOW + 10 * DAY,
         ends_at=NOW + 40 * DAY,
         is_active=True,
@@ -275,6 +276,33 @@ def _create(**over) -> dict:
     )
     fields.update(over)
     return fields
+
+
+def test_apply_after_apply_deadline_conflicts(applied_users):
+    # 보이긴 하지만(종료 전) 신청 마감은 지났다.
+    challenge = _challenge(apply_ends_at=NOW - timedelta(hours=1))
+    db = FakeSession([challenge])
+    out = challenge_router.get_challenge_run(challenge.id, db, "u1", False)
+    assert out["can_apply"] is False
+
+    payload = ApplicationCreate(answers=ANSWERS, agreements=AGREED)
+    with pytest.raises(HTTPException) as exc:
+        challenge_router.apply(challenge.id, payload, db, "u1", False)
+    assert exc.value.status_code == 409
+
+
+def test_detail_can_apply_without_deadline(applied_users):
+    challenge = _challenge()
+    out = challenge_router.get_challenge_run(challenge.id, FakeSession([challenge]), "u1", False)
+    assert out["can_apply"] is True
+
+
+def test_create_payload_checks_apply_deadline():
+    ChallengeRunCreate(**_create(apply_ends_at="2027-01-02T23:59:00+09:00"))
+    with pytest.raises(ValidationError):
+        ChallengeRunCreate(**_create(apply_ends_at="2026-12-14T00:00:00+09:00"))
+    with pytest.raises(ValidationError):
+        ChallengeRunCreate(**_create(apply_ends_at="2027-02-01T00:00:00+09:00"))
 
 
 def test_create_payload_checks_period_and_url():

@@ -100,9 +100,8 @@ class _ChallengeRunScreenState extends State<ChallengeRunScreen> {
     return ListView(
       padding: const EdgeInsets.fromLTRB(20, 16, 20, 40),
       children: [
-        Text(challenge.title, style: AppText.screenTitle),
+        // 제목은 상단바에 있다 — 본문에 다시 쓰지 않는다.
         if (challenge.description case final description?) ...[
-          const SizedBox(height: 16),
           Text(
             description,
             style: const TextStyle(
@@ -119,8 +118,8 @@ class _ChallengeRunScreenState extends State<ChallengeRunScreen> {
         const SizedBox(height: 32),
         if (!challenge.applied)
           FilledButton(
-            onPressed: () => _apply(challenge),
-            child: const Text('참가 신청하기'),
+            onPressed: challenge.canApply ? () => _apply(challenge) : null,
+            child: Text(challenge.canApply ? '참가 신청하기' : '신청이 마감되었습니다'),
           )
         else ...[
           const _AppliedBadge(),

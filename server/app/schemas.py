@@ -1013,9 +1013,13 @@ class ChallengeRunOut(BaseModel):
     title: str
     description: str | None
     apply_starts_at: datetime
+    # 신청 마감. 비면 ends_at까지 받는다.
+    apply_ends_at: datetime | None
     starts_at: datetime
     ends_at: datetime
     applied: bool
+    # 지금 신청을 받는 중인가(신청 기간 안). 앱은 아니면 신청 버튼 대신 마감 안내를 그린다.
+    can_apply: bool
     purchase_url: str | None
     form: FormOut
 
@@ -1031,12 +1035,14 @@ class ApplicationCreate(BaseModel):
 
 
 class ChallengeRunCreate(BaseModel):
-    """운영툴 등록·수정. 신청 기간은 apply_starts_at부터 ends_at까지다."""
+    """운영툴 등록·수정. 신청 기간은 apply_starts_at부터 apply_ends_at(비면 ends_at)까지,
+    진행 기간은 starts_at부터 ends_at까지다."""
 
     title: str = Field(min_length=1, max_length=200)
     description: str | None = None
     purchase_url: str | None = Field(default=None, max_length=500)
     apply_starts_at: AwareDatetime
+    apply_ends_at: AwareDatetime | None = None
     starts_at: AwareDatetime
     ends_at: AwareDatetime
     is_active: bool = True
@@ -1062,6 +1068,11 @@ class ChallengeRunCreate(BaseModel):
             raise ValueError("챌린지 시작이 신청 시작보다 빠를 수 없어요.")
         if self.ends_at <= self.starts_at:
             raise ValueError("챌린지 종료는 시작보다 늦어야 해요.")
+        if self.apply_ends_at is not None:
+            if self.apply_ends_at <= self.apply_starts_at:
+                raise ValueError("신청 마감은 신청 시작보다 늦어야 해요.")
+            if self.apply_ends_at > self.ends_at:
+                raise ValueError("신청 마감이 챌린지 종료보다 늦을 수 없어요.")
         return self
 
 
@@ -1077,6 +1088,7 @@ class AdminChallengeRunOut(BaseModel):
     description: str | None
     purchase_url: str | None
     apply_starts_at: datetime
+    apply_ends_at: datetime | None
     starts_at: datetime
     ends_at: datetime
     is_active: bool

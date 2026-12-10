@@ -697,8 +697,9 @@ class ChallengeRun(Base):
 
     지금은 참가 신청만 받는다. 완주 판정·보상은 컬럼을 더해 붙인다(예정).
 
-    - apply_starts_at ~ ends_at: 앱에 보이고 신청을 받는 기간
-    - starts_at: 챌린지 시작. 그 전에는 앱이 "○월 ○일 오픈 예정"으로 보여준다
+    - apply_starts_at ~ ends_at: 앱에 보이는 기간
+    - apply_starts_at ~ apply_ends_at: 신청을 받는 기간. apply_ends_at이 비면 ends_at까지 받는다
+    - starts_at ~ ends_at: 챌린지 진행 기간. 시작 전에는 앱이 "○월 ○일 오픈 예정"으로 보여준다
     - purchase_url: 신청을 마친 사람에게만 내려가는 구매 링크
     """
 
@@ -712,6 +713,9 @@ class ChallengeRun(Base):
     purchase_url: Mapped[str | None] = mapped_column(String(500), default=None)
 
     apply_starts_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    apply_ends_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), default=None
+    )
     starts_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     ends_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
