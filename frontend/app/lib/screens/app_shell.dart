@@ -228,6 +228,8 @@ class _AppShellState extends State<AppShell> {
         onOpenCourse: (courseId) => _openCourse(courseId, LogSource.home),
         onOpenPartner: (partner) => _openPartner(partner, LogSource.home),
         onOpenRunningWeek: _returnToRunningWeek,
+        onOpenChallengeRun: (id) =>
+            _openAppLink('$challengeRunLinkPrefix$id'),
       ),
       CommunityScreen(
         key: _communityKey,

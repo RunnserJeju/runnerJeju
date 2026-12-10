@@ -67,6 +67,10 @@ sealed class NoticeLink {
   static NoticeLink? parse(String? raw) {
     if (raw == null || raw.isEmpty) return null;
     if (raw == 'app:running-week') return const RunningWeekLink();
+    if (raw.startsWith(ChallengeRunLink.prefix)) {
+      final id = raw.substring(ChallengeRunLink.prefix.length);
+      if (id.isNotEmpty) return ChallengeRunLink(id);
+    }
     final uri = Uri.tryParse(raw);
     if (uri != null && (uri.scheme == 'http' || uri.scheme == 'https')) {
       return ExternalLink(uri);
@@ -89,4 +93,17 @@ class RunningWeekLink extends NoticeLink {
 
   @override
   String get defaultLabel => '러닝위크 보러 가기';
+}
+
+/// 챌린지런 화면(`app:challenge-run/{id}`). 커뮤니티 탭으로 옮겨 그 챌린지를 연다.
+class ChallengeRunLink extends NoticeLink {
+  const ChallengeRunLink(this.challengeId);
+
+  /// features/challenge_run의 challengeRunLinkPrefix와 같다(모델이 기능 폴더를 모르게 따로 둔다).
+  static const prefix = 'app:challenge-run/';
+
+  final String challengeId;
+
+  @override
+  String get defaultLabel => '챌린지런으로 이동';
 }

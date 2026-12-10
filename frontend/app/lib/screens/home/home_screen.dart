@@ -34,6 +34,7 @@ class HomeScreen extends StatefulWidget {
     required this.onOpenCourse,
     required this.onOpenPartner,
     required this.onOpenRunningWeek,
+    required this.onOpenChallengeRun,
   });
 
   /// '지도로 보기'를 눌렀을 때. 러닝 탭으로 옮겨 준다.
@@ -47,6 +48,9 @@ class HomeScreen extends StatefulWidget {
 
   /// 러닝위크로 연결된 공지의 버튼을 눌렀을 때. 커뮤니티 탭으로 옮겨 러닝위크를 연다.
   final VoidCallback onOpenRunningWeek;
+
+  /// 공지 버튼이 챌린지런(app:challenge-run/{id})을 가리킬 때. 커뮤니티 탭에서 연다.
+  final ValueChanged<String> onOpenChallengeRun;
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -109,6 +113,7 @@ class _HomeScreenState extends State<HomeScreen> {
               context,
               notice,
               onOpenRunningWeek: widget.onOpenRunningWeek,
+              onOpenChallengeRun: widget.onOpenChallengeRun,
               onDismissForever: () =>
                   Services.instance.notice.dismissLaunch(notice.id),
             );
@@ -210,6 +215,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       context,
                       notice,
                       onOpenRunningWeek: widget.onOpenRunningWeek,
+                      onOpenChallengeRun: widget.onOpenChallengeRun,
                     );
                   },
                 );
@@ -529,6 +535,7 @@ Future<bool> showNoticeDetail(
   BuildContext context,
   Notice notice, {
   required VoidCallback onOpenRunningWeek,
+  required ValueChanged<String> onOpenChallengeRun,
   VoidCallback? onDismissForever,
 }) async {
   final openedLink = await showDialog<bool>(
@@ -606,6 +613,8 @@ Future<bool> showNoticeDetail(
                                 switch (link) {
                                   case RunningWeekLink():
                                     onOpenRunningWeek();
+                                  case ChallengeRunLink(:final challengeId):
+                                    onOpenChallengeRun(challengeId);
                                   case ExternalLink(:final uri):
                                     final opened = await launchUrl(
                                       uri,
