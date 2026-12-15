@@ -17,6 +17,7 @@ import Modal from '../components/Modal'
 import UserIssuePicker from '../components/UserIssuePicker'
 import SortTh, { useSort } from '../components/SortTh'
 import PartnerPicker from '../components/PartnerPicker'
+import { downloadCsv } from '../utils/csv'
 
 interface Props {
   /** 목록 로딩이 401이면(세션 만료 등) 인증 화면으로 되돌린다. */
@@ -486,11 +487,55 @@ const STATUS_LABEL: Record<IssuedCoupon['status'], string> = {
 
 export { STATUS_LABEL }
 
+/** 사용 업체 칸. 표와 CSV가 같은 문구를 쓴다. */
+function usedPartnerLabel(coupon: Coupon, item: IssuedCoupon): string {
+  if (item.used_partner_name) return item.used_partner_name
+  if (!item.used_at) return '—'
+  return coupon.redeem_type === 'kakao_channel' ? '운영자 지급완료' : '(삭제된 업체)'
+}
+
+/** CSV용 KST 'YYYY-MM-DD HH:mm:ss'. */
+function kstStamp(iso: string): string {
+  return new Date(iso).toLocaleString('sv-SE', { timeZone: 'Asia/Seoul', hour12: false })
+}
+
+/** 서버 상한(100)씩 끝까지 받아 모은다. */
+const CSV_BATCH = 100
+
 function IssuedSection({ coupon }: { coupon: Coupon }) {
   const [page, setPage] = useState(0)
   const [total, setTotal] = useState(0)
   const [items, setItems] = useState<IssuedCoupon[] | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [exporting, setExporting] = useState(false)
+
+  const download = async () => {
+    setExporting(true)
+    try {
+      const all: IssuedCoupon[] = []
+      for (let offset = 0; ; offset += CSV_BATCH) {
+        const result = await listIssuedCoupons(coupon.id, CSV_BATCH, offset)
+        all.push(...result.items)
+        if (result.items.length < CSV_BATCH || all.length >= result.total) break
+      }
+      downloadCsv(
+        `쿠폰_발급현황_${coupon.name}.csv`,
+        ['회원', '코드', '발급(KST)', '상태', '사용 업체', '사용 시각(KST)'],
+        all.map((item) => [
+          item.nickname ?? '(탈퇴/미설정)',
+          item.code,
+          kstStamp(item.issued_at),
+          STATUS_LABEL[item.status],
+          usedPartnerLabel(coupon, item),
+          item.used_at ? kstStamp(item.used_at) : '',
+        ]),
+      )
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'CSV를 만들지 못했어요.')
+    } finally {
+      setExporting(false)
+    }
+  }
 
   useEffect(() => {
     listIssuedCoupons(coupon.id, ISSUED_PAGE, page * ISSUED_PAGE)
@@ -507,6 +552,11 @@ function IssuedSection({ coupon }: { coupon: Coupon }) {
 
   return (
     <div className="card">
+      <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 8 }}>
+        <button className="secondary small" onClick={download} disabled={!total || exporting}>
+          {exporting ? '내려받는 중…' : 'CSV 다운로드'}
+        </button>
+      </div>
       {error && <div className="error">{error}</div>}
       {items == null && !error && <p className="muted">불러오는 중…</p>}
       {items && items.length === 0 && <p className="muted">아직 발급된 쿠폰이 없어요.</p>}
@@ -537,14 +587,7 @@ function IssuedSection({ coupon }: { coupon: Coupon }) {
                     {STATUS_LABEL[item.status]}
                   </span>
                 </td>
-                <td>
-                  {item.used_partner_name ??
-                    (item.used_at
-                      ? coupon.redeem_type === 'kakao_channel'
-                        ? '운영자 지급완료'
-                        : '(삭제된 업체)'
-                      : '—')}
-                </td>
+                <td>{usedPartnerLabel(coupon, item)}</td>
                 <td className="muted nowrap">
                   {item.used_at ? new Date(item.used_at).toLocaleString() : '—'}
                 </td>
