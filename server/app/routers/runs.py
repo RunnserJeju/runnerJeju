@@ -115,7 +115,7 @@ def continue_run(
     user_id: str = Depends(current_user_id),
 ):
     """이어달리기: 미완주 코스 러닝 뒤에 새로 달린 구간을 붙이고 완주 검증을 다시 한다.
-    자유 러닝은 같은 날 안에서만 붙이고 검증은 없다.
+    자유 러닝은 검증 없이 구간만 붙인다.
 
     같은 기록 하나로 이어진다(새 기록을 만들지 않는다). 스탬프·쿠폰이 run_id를 가리키므로
     완주가 되면 보상도 이 기록 앞으로 나간다. 응답 모양은 POST /runs와 같다.
@@ -186,14 +186,14 @@ def continue_run(
 
 
 def _continue_free_run(db: Session, run: Run, payload: RunContinue) -> dict:
-    """자유 러닝 이어달리기. 같은 날(KST) 안에 시작한 구간만 붙이고, 검증·보상은 없다."""
+    """자유 러닝 이어달리기. 기간(7일)은 코스 러닝과 같고, 검증·보상은 없다."""
     if payload.ended_at < payload.started_at:
         raise HTTPException(status_code=422, detail="종료 시각이 시작 시각보다 빨라요.")
     if payload.started_at < run.started_at:
         raise HTTPException(status_code=422, detail="원래 기록보다 먼저 시작한 구간이에요.")
-    if not run_continuation.is_free_continuable(run.started_at, at=payload.started_at):
+    if not run_continuation.is_continuable(run.started_at, at=payload.started_at):
         raise HTTPException(
-            status_code=409, detail="자유 러닝은 같은 날 안에서만 이어 달릴 수 있어요."
+            status_code=409, detail="이어 달릴 수 있는 기간(7일)이 지났어요."
         )
     if payload.distance_meters <= run_continuation.MIN_SEGMENT_METERS:
         raise HTTPException(status_code=422, detail="이어 달린 거리가 너무 짧아요.")
@@ -232,7 +232,7 @@ def list_continuable_runs(
     user_id: str = Depends(current_user_id),
 ):
     """이어 달릴 수 있는 기록(최근 순, 경로 없이): 최근 7일(KST) 안에 시작한 미완주 코스 러닝과
-    오늘(KST) 시작한 자유 러닝.
+    자유 러닝.
 
     기간 경계는 서버 시각으로 정한다(run_continuation). 앱 시계·시간대와 무관하게
     이어 붙일 때의 판정과 같은 결과가 나온다.
@@ -262,7 +262,7 @@ def list_continuable_runs(
         .where(
             Run.user_id == user_id,
             Run.course_id.is_(None),
-            Run.started_at >= run_continuation.free_continuable_since(datetime.now(timezone.utc)),
+            Run.started_at >= since,
         )
         .order_by(Run.started_at.desc())
         .limit(limit)

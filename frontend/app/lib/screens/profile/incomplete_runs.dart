@@ -455,9 +455,8 @@ class _ContinueRunSheet extends StatelessWidget {
 
 /// 이어 달릴 수 있는 남은 날([ContinuationWindow]).
 String _deadlineLabel(RunRecord record, {bool sentence = false}) {
-  final free = !record.isCourseRun;
-  final lastDay = ContinuationWindow.lastDay(record.startedAt, free: free);
-  final daysLeft = ContinuationWindow.daysLeft(record.startedAt, free: free);
+  final lastDay = ContinuationWindow.lastDay(record.startedAt);
+  final daysLeft = ContinuationWindow.daysLeft(record.startedAt);
 
   if (daysLeft <= 0) {
     return sentence ? '오늘까지 이어 달릴 수 있어요' : '오늘까지';

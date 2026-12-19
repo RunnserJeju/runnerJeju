@@ -1,8 +1,6 @@
 """이어달리기: 완주하지 못한 코스 러닝이나 자유 러닝에 나중에 달린 구간을 이어 붙인다.
 
-이어 달릴 수 있는 코스 기록은 오늘(KST)을 포함한 최근 7일 안에 시작한 미완주 기록이다.
-자유 러닝은 실수로 끊긴 기록을 잇는 용도라 같은 날(KST) 안에서만 잇는다 — 며칠에 걸쳐
-합치면 챌린지의 '한 번에 5km'가 무의미해진다.
+이어 달릴 수 있는 기록은 오늘(KST)을 포함한 최근 7일 안에 시작한 기록이다(코스 러닝은 미완주만).
 기준은 기록의 처음 시작 시각(started_at)이라, 여러 번 이어 달려도 기한이 늘지 않는다.
 목록(GET /runs/continuable)과 이어 붙이기가 같은 경계를 써야 목록에 보인 기록이
 저장 때 거부되지 않는다.
@@ -34,18 +32,9 @@ def continuable_since(now: datetime) -> datetime:
 
 
 def is_continuable(run_started_at: datetime, *, at: datetime) -> bool:
-    """[at] 시각에 이 코스 기록이 이어 달릴 수 있는 기간 안이었는지."""
+    """[at] 시각에 이 기록이 이어 달릴 수 있는 기간 안이었는지."""
     return run_started_at >= continuable_since(at)
 
-
-def free_continuable_since(now: datetime) -> datetime:
-    """이어 달릴 수 있는 자유 러닝의 started_at 하한(포함). 오늘 KST 0시."""
-    return datetime.combine(now.astimezone(KST).date(), time.min, tzinfo=KST)
-
-
-def is_free_continuable(run_started_at: datetime, *, at: datetime) -> bool:
-    """[at] 시각에 이 자유 러닝을 이어 달릴 수 있었는지(같은 날 KST)."""
-    return run_started_at >= free_continuable_since(at)
 
 
 def has_segment(run: Run, segment_id: uuid.UUID) -> bool:
