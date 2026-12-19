@@ -57,6 +57,9 @@ LOG_NAMES: frozenset[str] = frozenset(
         "coupon_use_click",
         # 커뮤니티
         EVENT_DETAIL_OPEN,
+        # 챌린지런 러닝 인증 (detail: challenge_id, source app|link, run_id 또는 url, 실패면 error)
+        "challenge_certify",
+        "challenge_certify_failed",
         # 외부 링크 (detail: url + 어디서 열었는지 partner_id 또는 event_id)
         "external_link_open",
         # 계정
