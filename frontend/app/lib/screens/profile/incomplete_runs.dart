@@ -125,10 +125,7 @@ class _IncompleteRunsSectionState extends State<IncompleteRunsSection> {
           return const _Frame(
             children: [
               _NoticeCard(
-                child: Text(
-                  '이어 달릴 기록이 없어요',
-                  style: AppText.bodySubtle,
-                ),
+                child: Text('이어 달릴 기록이 없어요', style: AppText.bodySubtle),
               ),
             ],
           );
@@ -298,7 +295,7 @@ class IncompleteRunTile extends StatelessWidget {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Text(
-                          record.courseName ?? '코스',
+                          record.courseName ?? '자유 러닝',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
@@ -338,7 +335,9 @@ class IncompleteRunTile extends StatelessWidget {
                 child: Row(
                   children: [
                     Text(
-                      rate == null
+                      !record.isCourseRun
+                          ? ''
+                          : rate == null
                           ? '코스 진행률 없음'
                           : '코스 ${(rate * 100).round()}% 달림',
                       style: const TextStyle(
@@ -348,10 +347,7 @@ class IncompleteRunTile extends StatelessWidget {
                       ),
                     ),
                     const Spacer(),
-                    Text(
-                      _deadlineLabel(record.startedAt),
-                      style: AppText.smallSubtle,
-                    ),
+                    Text(_deadlineLabel(record), style: AppText.smallSubtle),
                   ],
                 ),
               ),
@@ -403,7 +399,7 @@ class _ContinueRunSheet extends StatelessWidget {
           '${rate == null ? '' : ' · 코스 ${(rate * 100).round()}%'}'
           '까지 달린 기록에 이어서 기록돼요',
       '이어 달린 구간과 합쳐져 하나의 기록이 되고, 다시 나눌 수 없어요',
-      '이 기록은 ${_deadlineLabel(record.startedAt, sentence: true)}',
+      '이 기록은 ${_deadlineLabel(record, sentence: true)}',
     ];
 
     return SafeArea(
@@ -416,7 +412,7 @@ class _ContinueRunSheet extends StatelessWidget {
             const SectionTitle('이어 달리기'),
             const SizedBox(height: 6),
             Text(
-              '${record.courseName ?? '코스'} · '
+              '${record.courseName ?? '자유 러닝'} · '
               '${Formatters.dateTime(record.startedAt)}',
               style: const TextStyle(
                 fontSize: 14,
@@ -458,9 +454,10 @@ class _ContinueRunSheet extends StatelessWidget {
 }
 
 /// 이어 달릴 수 있는 남은 날([ContinuationWindow]).
-String _deadlineLabel(DateTime startedAt, {bool sentence = false}) {
-  final lastDay = ContinuationWindow.lastDay(startedAt);
-  final daysLeft = ContinuationWindow.daysLeft(startedAt);
+String _deadlineLabel(RunRecord record, {bool sentence = false}) {
+  final free = !record.isCourseRun;
+  final lastDay = ContinuationWindow.lastDay(record.startedAt, free: free);
+  final daysLeft = ContinuationWindow.daysLeft(record.startedAt, free: free);
 
   if (daysLeft <= 0) {
     return sentence ? '오늘까지 이어 달릴 수 있어요' : '오늘까지';

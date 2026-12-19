@@ -115,6 +115,7 @@ def continue_run(
     user_id: str = Depends(current_user_id),
 ):
     """이어달리기: 미완주 코스 러닝 뒤에 새로 달린 구간을 붙이고 완주 검증을 다시 한다.
+    자유 러닝은 같은 날 안에서만 붙이고 검증은 없다.
 
     같은 기록 하나로 이어진다(새 기록을 만들지 않는다). 스탬프·쿠폰이 run_id를 가리키므로
     완주가 되면 보상도 이 기록 앞으로 나간다. 응답 모양은 POST /runs와 같다.
@@ -139,7 +140,7 @@ def continue_run(
 
     course = run.course
     if course is None:
-        raise HTTPException(status_code=422, detail="코스 러닝만 이어 달릴 수 있어요.")
+        return _continue_free_run(db, run, payload)
 
     previous = db.execute(
         select(Verification).where(
@@ -184,6 +185,25 @@ def continue_run(
     }
 
 
+def _continue_free_run(db: Session, run: Run, payload: RunContinue) -> dict:
+    """자유 러닝 이어달리기. 같은 날(KST) 안에 시작한 구간만 붙이고, 검증·보상은 없다."""
+    if payload.ended_at < payload.started_at:
+        raise HTTPException(status_code=422, detail="종료 시각이 시작 시각보다 빨라요.")
+    if payload.started_at < run.started_at:
+        raise HTTPException(status_code=422, detail="원래 기록보다 먼저 시작한 구간이에요.")
+    if not run_continuation.is_free_continuable(run.started_at, at=payload.started_at):
+        raise HTTPException(
+            status_code=409, detail="자유 러닝은 같은 날 안에서만 이어 달릴 수 있어요."
+        )
+    if payload.distance_meters <= run_continuation.MIN_SEGMENT_METERS:
+        raise HTTPException(status_code=422, detail="이어 달린 거리가 너무 짧아요.")
+
+    run_continuation.append_segment(run, payload, now=datetime.now(timezone.utc))
+    db.commit()
+    db.refresh(run)
+    return {"record": to_run_out(run), "earned_stamp_id": None}
+
+
 @router.get("/runs", response_model=list[RunOut])
 def list_runs(
     limit: int = Query(default=20, ge=1, le=500),
@@ -211,7 +231,8 @@ def list_continuable_runs(
     db: Session = Depends(get_db),
     user_id: str = Depends(current_user_id),
 ):
-    """이어 달릴 수 있는 기록(최근 순, 경로 없이): 최근 7일(KST) 안에 시작한 미완주 코스 러닝.
+    """이어 달릴 수 있는 기록(최근 순, 경로 없이): 최근 7일(KST) 안에 시작한 미완주 코스 러닝과
+    오늘(KST) 시작한 자유 러닝.
 
     기간 경계는 서버 시각으로 정한다(run_continuation). 앱 시계·시간대와 무관하게
     이어 붙일 때의 판정과 같은 결과가 나온다.
@@ -236,9 +257,22 @@ def list_continuable_runs(
         .limit(limit)
     ).all()
 
+    free_runs = db.execute(
+        select(Run)
+        .where(
+            Run.user_id == user_id,
+            Run.course_id.is_(None),
+            Run.started_at >= run_continuation.free_continuable_since(datetime.now(timezone.utc)),
+        )
+        .order_by(Run.started_at.desc())
+        .limit(limit)
+    ).scalars()
+    merged = [*rows, *((run, None) for run in free_runs)]
+    merged.sort(key=lambda row: row[0].started_at, reverse=True)
+
     return [
         to_run_out(run, with_path=False, match_rate=match_rate)
-        for run, match_rate in rows
+        for run, match_rate in merged[:limit]
     ]
 
 
