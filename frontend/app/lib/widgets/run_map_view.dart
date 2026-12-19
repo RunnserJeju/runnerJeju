@@ -885,9 +885,13 @@ class _RunMapViewState extends State<RunMapView>
   /// 찍는다. 러닝 중 안 바뀌는 정적 마커라 처음 한 번만 그린다(CourseMapView와
   /// 같은 모양을 쓴다).
   Future<void> _drawFacilities(kakao.KakaoMapController controller) async {
-    if (identical(_drawnParkings, widget.parkings) &&
-        identical(_drawnRestrooms, widget.restrooms) &&
-        identical(_drawnPartners, widget.partners)) {
+    // 그리는 중에 값이 바뀌어도 실제로 그린 목록을 기록해야 다음 redraw가 지운다.
+    final parkings = widget.parkings;
+    final restrooms = widget.restrooms;
+    final partners = widget.partners;
+    if (identical(_drawnParkings, parkings) &&
+        identical(_drawnRestrooms, restrooms) &&
+        identical(_drawnPartners, partners)) {
       return;
     }
 
@@ -898,12 +902,10 @@ class _RunMapViewState extends State<RunMapView>
     _facilityMarkers.clear();
 
     // 찍을 시설이 없으면 배지 이미지를 만들 이유도 없다.
-    if (widget.parkings.isEmpty &&
-        widget.restrooms.isEmpty &&
-        widget.partners.isEmpty) {
-      _drawnParkings = widget.parkings;
-      _drawnRestrooms = widget.restrooms;
-      _drawnPartners = widget.partners;
+    if (parkings.isEmpty && restrooms.isEmpty && partners.isEmpty) {
+      _drawnParkings = parkings;
+      _drawnRestrooms = restrooms;
+      _drawnPartners = partners;
       return;
     }
 
@@ -923,24 +925,24 @@ class _RunMapViewState extends State<RunMapView>
       _facilityMarkers.add(poi);
     }
 
-    for (final facility in widget.parkings) {
+    for (final facility in parkings) {
       await place(facility.lat, facility.lng, parkingStyle);
       if (_disposed) return;
     }
-    for (final facility in widget.restrooms) {
+    for (final facility in restrooms) {
       await place(facility.lat, facility.lng, restroomStyle);
       if (_disposed) return;
     }
-    for (final partner in widget.partners) {
+    for (final partner in partners) {
       final style = await _ensurePartnerStyle(partner);
       if (style == null || _disposed) return;
       await place(partner.lat, partner.lng, style);
       if (_disposed) return;
     }
 
-    _drawnParkings = widget.parkings;
-    _drawnRestrooms = widget.restrooms;
-    _drawnPartners = widget.partners;
+    _drawnParkings = parkings;
+    _drawnRestrooms = restrooms;
+    _drawnPartners = partners;
   }
 
   Future<kakao.PoiStyle?> _ensureParkingStyle() async {
