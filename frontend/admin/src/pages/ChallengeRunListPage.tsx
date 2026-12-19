@@ -5,11 +5,13 @@ import {
   createChallengeRun,
   listChallengeRunApplications,
   listChallengeRuns,
+  listChallengeStamps,
   updateChallengeRun,
   type ApplicationForm,
   type ChallengeRun,
   type ChallengeRunApplication,
   type ChallengeRunPayload,
+  type ChallengeStampRow,
   type CourseVisibility,
 } from '../api'
 import Modal from '../components/Modal'
@@ -181,6 +183,7 @@ export default function ChallengeRunListPage({ onUnauthorized }: Props) {
           onSaved={reload}
         />
       )}
+      {selected?.rules && <StampSection key={`stamps-${selected.id}`} challenge={selected} />}
       {selected && <ApplicationSection key={selected.id} challenge={selected} />}
 
       {creating && (
@@ -617,6 +620,160 @@ function ApplicationSection({ challenge }: { challenge: ChallengeRun }) {
           </div>
         </>
       )}
+    </div>
+  )
+}
+
+const SOURCE_LABEL: Record<string, string> = { app: '앱 기록', garmin: '가민', suunto: '순토' }
+
+/**
+ * 챌린지 스탬프와 회차별 응모자(조회 전용). 응모자는 그 회차 스탬프를 회차 스탬프 수만큼 모은
+ * 사람이다 — 추첨은 회차를 골라 CSV로 내려받아 한다. 미리보기 스탬프(오픈 전 운영자 테스트)는
+ * 집계에서 빠진다. 규칙·그림 편집은 공용으로 뺄 범위를 정한 뒤 붙인다.
+ */
+function StampSection({ challenge }: { challenge: ChallengeRun }) {
+  const [stamps, setStamps] = useState<ChallengeStampRow[] | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [week, setWeek] = useState<number | 'preview' | null>(null)
+
+  const load = useCallback(() => {
+    listChallengeStamps(challenge.id)
+      .then((loaded) => {
+        setStamps(loaded)
+        setError(null)
+      })
+      .catch((err: unknown) =>
+        setError(err instanceof ApiError ? err.message : '스탬프를 불러오지 못했어요.'),
+      )
+  }, [challenge.id])
+
+  useEffect(() => {
+    load()
+  }, [load])
+
+  const perWeek = challenge.rules?.per_week ?? 3
+  const weeks = [...new Set((stamps ?? []).map((s) => s.week).filter((w): w is number => w != null))].sort(
+    (a, b) => a - b,
+  )
+  const hasPreview = (stamps ?? []).some((s) => s.week == null)
+  const shown = (stamps ?? []).filter((s) =>
+    week == null ? true : week === 'preview' ? s.week == null : s.week === week,
+  )
+
+  /** 회차별 응모자: 그 회차 스탬프가 perWeek개인 사람. */
+  const entrants = (w: number) => {
+    const byUser = new Map<string, ChallengeStampRow[]>()
+    for (const s of stamps ?? []) {
+      if (s.week !== w) continue
+      byUser.set(s.user_id, [...(byUser.get(s.user_id) ?? []), s])
+    }
+    return [...byUser.values()].filter((list) => list.length >= perWeek)
+  }
+
+  const downloadEntrants = (w: number) => {
+    const header = ['회차', '닉네임', '이메일', '사용자 id', '러닝 날짜들']
+    const rows = entrants(w).map((list) => [
+      `${w}주차`,
+      list[0].nickname,
+      list[0].email,
+      list[0].user_id,
+      list.map((s) => s.run_date).join(' / '),
+    ])
+    downloadCsv(`챌린지런_응모자_${challenge.title}_${w}주차.csv`, header, rows)
+  }
+
+  return (
+    <div className="card" style={{ marginTop: 16 }}>
+      <h3 style={{ marginTop: 0 }}>
+        챌린지 스탬프 — {challenge.title}
+        {stamps && <span className="muted"> · {stamps.length}개</span>}
+      </h3>
+      <p className="muted">
+        회차 스탬프 {perWeek}개를 모은 사람이 그 회차 응모자예요. 미리보기 스탬프는 오픈 전 운영자 테스트라 집계에서 빠져요.
+      </p>
+      {error && <div className="error">{error}</div>}
+      {stamps == null && !error && <p className="muted">불러오는 중…</p>}
+      {stamps && weeks.length > 0 && (
+        <table>
+          <thead>
+            <tr>
+              <th>회차</th>
+              <th>스탬프</th>
+              <th>응모자</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            {weeks.map((w) => (
+              <tr key={w}>
+                <td>{w}주차</td>
+                <td>{stamps.filter((s) => s.week === w).length.toLocaleString()}개</td>
+                <td>{entrants(w).length.toLocaleString()}명</td>
+                <td>
+                  <button className="secondary" onClick={() => downloadEntrants(w)}>
+                    응모자 CSV
+                  </button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+      {stamps && stamps.length > 0 && (
+        <>
+          <div className="field" style={{ marginTop: 12 }}>
+            <label htmlFor="cs-week">보기</label>
+            <select
+              id="cs-week"
+              value={week == null ? '' : String(week)}
+              onChange={(e) =>
+                setWeek(e.target.value === '' ? null : e.target.value === 'preview' ? 'preview' : Number(e.target.value))
+              }
+            >
+              <option value="">전체</option>
+              {weeks.map((w) => (
+                <option key={w} value={w}>
+                  {w}주차
+                </option>
+              ))}
+              {hasPreview && <option value="preview">미리보기</option>}
+            </select>
+          </div>
+          <table>
+            <thead>
+              <tr>
+                <th>회차</th>
+                <th>러닝 날짜</th>
+                <th>닉네임</th>
+                <th>근거</th>
+                <th>거리</th>
+                <th>인증 시각</th>
+              </tr>
+            </thead>
+            <tbody>
+              {shown.map((s) => (
+                <tr key={s.id}>
+                  <td>{s.week == null ? <span className="muted">미리보기</span> : `${s.week}주차`}</td>
+                  <td>{s.run_date}</td>
+                  <td>{s.nickname ?? <span className="muted">(탈퇴/미설정)</span>}</td>
+                  <td>
+                    {s.url ? (
+                      <a href={s.url} target="_blank" rel="noreferrer">
+                        {SOURCE_LABEL[s.source] ?? s.source}
+                      </a>
+                    ) : (
+                      (SOURCE_LABEL[s.source] ?? s.source)
+                    )}
+                  </td>
+                  <td>{(s.distance_meters / 1000).toFixed(2)}km</td>
+                  <td className="muted">{formatDateTime(s.created_at)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </>
+      )}
+      {stamps && stamps.length === 0 && <p className="muted">아직 인증한 사람이 없어요.</p>}
     </div>
   )
 }
