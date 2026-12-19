@@ -79,6 +79,8 @@ const MENU: { group: string; items: { key: Page; label: string }[] }[] = [
 export default function App() {
   const [auth, setAuth] = useState<Auth>({ status: 'checking' })
   const [page, setPage] = useState<Page>('dashboard')
+  // 좁은 화면(핸드폰)에서만 쓰는 메뉴 서랍. 넓은 화면에서는 사이드바가 늘 보인다.
+  const [menuOpen, setMenuOpen] = useState(false)
 
   // 최초 로드 시 세션이 살아있는지 서버에 물어본다(쿠키는 JS가 못 읽으므로).
   const checkSession = () => {
@@ -130,8 +132,16 @@ export default function App() {
   return (
     <>
       <header className="topbar">
+        <button
+          className="menu-toggle"
+          onClick={() => setMenuOpen((open) => !open)}
+          aria-label="메뉴"
+          aria-expanded={menuOpen}
+        >
+          ☰
+        </button>
         <h1>Runners Jeju Dashboard</h1>
-        <span className="muted" style={{ marginLeft: 'auto' }}>
+        <span className="muted topbar-who" style={{ marginLeft: 'auto' }}>
           {auth.who.display_name ?? auth.who.username}
         </span>
         <button className="secondary small" onClick={signOut}>
@@ -139,7 +149,8 @@ export default function App() {
         </button>
       </header>
       <div className="with-sidebar">
-        <aside className="sidebar">
+        {menuOpen && <div className="sidebar-backdrop" onClick={() => setMenuOpen(false)} />}
+        <aside className={menuOpen ? 'sidebar open' : 'sidebar'}>
           {MENU.map((section) => (
             <div key={section.group} className="sidebar-group">
               <div className="sidebar-title">{section.group}</div>
@@ -147,7 +158,10 @@ export default function App() {
                 <button
                   key={item.key}
                   className={page === item.key ? 'active' : undefined}
-                  onClick={() => setPage(item.key)}
+                  onClick={() => {
+                    setPage(item.key)
+                    setMenuOpen(false)
+                  }}
                 >
                   {item.label}
                 </button>
