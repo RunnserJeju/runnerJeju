@@ -1,6 +1,6 @@
 import '../../models/run_stamp.dart';
 
-/// 러닝위크 한 회차(#70). 공개 중일 때만 서버가 내려준다.
+/// 러닝위크 한 회차(#70). 공개 중일 때, 또는 참가자의 지난 기록(my-bingo)으로 내려온다.
 class RunningWeek {
   const RunningWeek({
     required this.id,
@@ -8,6 +8,8 @@ class RunningWeek {
     required this.participated,
     this.description,
     this.imageUrl,
+    this.startsAt,
+    this.endsAt,
     this.bingo,
   });
 
@@ -18,7 +20,12 @@ class RunningWeek {
   /// 커뮤니티 상단 배너. 없으면 제목 카드로 그린다.
   final String? imageUrl;
 
+  final DateTime? startsAt;
+  final DateTime? endsAt;
+
   final bool participated;
+
+  bool get hasEnded => endsAt?.isBefore(DateTime.now()) ?? false;
 
   /// 참가 신청을 했고 운영자가 배치를 짰을 때만 있다.
   final Bingo? bingo;
@@ -28,6 +35,8 @@ class RunningWeek {
     title: json['title'] as String,
     description: json['description'] as String?,
     imageUrl: json['image_url'] as String?,
+    startsAt: DateTime.tryParse(json['starts_at'] as String? ?? ''),
+    endsAt: DateTime.tryParse(json['ends_at'] as String? ?? ''),
     participated: json['participated'] as bool? ?? false,
     bingo: json['bingo'] == null
         ? null

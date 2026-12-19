@@ -615,6 +615,21 @@ class RunningWeekOut(BaseModel):
     bingo: BingoOut | None
 
 
+class EventHistoryItemOut(BaseModel):
+    """마이페이지 이벤트 참여 기록 한 줄. 이벤트 종류(type)마다 테이블이 달라 모양만 맞춘다.
+    앱은 모르는 type을 건너뛴다 — 종류를 서버에 먼저 더해도 옛 앱이 깨지지 않는다."""
+
+    type: Literal["running_week"]
+    id: uuid.UUID
+    title: str
+    image_url: str | None
+    starts_at: datetime | None
+    ends_at: datetime | None
+    status: Literal["ongoing", "ended"]
+    # 카드 한 줄 요약. 종류마다 서버가 만든다(러닝위크: "3줄 완성 · 18/25칸").
+    summary: str | None
+
+
 class RunningWeekParticipationCreate(BaseModel):
     """참가 신청. 개인정보 수집·이용 동의(agreed)가 있어야 받는다."""
 

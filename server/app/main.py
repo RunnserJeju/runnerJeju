@@ -19,6 +19,7 @@ from app.routers import (
     coupons,
     courses,
     crash_reports,
+    event_history,
     events,
     external_completions,
     favorites,
@@ -86,6 +87,7 @@ app.include_router(events.router)
 app.include_router(running_weeks.router)
 app.include_router(community_banners.router)
 app.include_router(challenge_runs.router)
+app.include_router(event_history.router)
 
 # 운영자 전용. 로그인 라우터(admin_auth_router)는 가드 밖, 나머지(admin_router)는
 # 라우터 레벨에서 require_admin_session으로 보호된다(app/admin/__init__.py).

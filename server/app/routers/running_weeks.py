@@ -26,7 +26,9 @@ router = APIRouter(tags=["running-weeks"])
 PARTICIPATION_RETENTION = timedelta(days=365)
 
 
-def _to_out(db: Session, week: RunningWeek, user_id: str) -> dict:
+def _to_out(
+    db: Session, week: RunningWeek, user_id: str, *, include_inactive: bool = False
+) -> dict:
     participated = running_week.participated(db, week.id, user_id)
     return {
         "id": week.id,
@@ -37,7 +39,11 @@ def _to_out(db: Session, week: RunningWeek, user_id: str) -> dict:
         "ends_at": week.ends_at,
         "participated": participated,
         # 빙고판은 참가 신청을 해야 볼 수 있다.
-        "bingo": bingo.board(db, week, user_id) if participated else None,
+        "bingo": (
+            bingo.board(db, week, user_id, include_inactive=include_inactive)
+            if participated
+            else None
+        ),
     }
 
 
@@ -52,6 +58,19 @@ def get_current_running_week(
     if week is None:
         return None
     return _to_out(db, week, user_id)
+
+
+@router.get("/running-weeks/{week_id}/my-bingo", response_model=RunningWeekOut)
+def get_my_bingo(
+    week_id: uuid.UUID,
+    db: Session = Depends(get_db),
+    user_id: str = Depends(current_user_id),
+):
+    """참가한 회차의 내 빙고판(마이페이지 이벤트 참여 기록). 공개 기간과 상관없이 참가자만."""
+    week = db.get(RunningWeek, week_id)
+    if week is None or not running_week.participated(db, week.id, user_id):
+        raise HTTPException(status_code=404, detail="참가한 러닝위크가 아니에요.")
+    return _to_out(db, week, user_id, include_inactive=True)
 
 
 @router.post(

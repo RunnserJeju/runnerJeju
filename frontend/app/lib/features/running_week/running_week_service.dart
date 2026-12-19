@@ -21,6 +21,16 @@ class RunningWeekService {
     }
   }
 
+  /// 참가한 회차의 내 빙고판. 공개 기간이 끝난 회차도 받는다(마이페이지 이벤트 참여 기록).
+  Future<RunningWeek> loadMyBingo(String weekId) async {
+    try {
+      final response = await _client.dio.get('/running-weeks/$weekId/my-bingo');
+      return RunningWeek.fromJson(response.data as Map<String, dynamic>);
+    } catch (e) {
+      throw AppException('빙고판을 불러오지 못했어요.', e);
+    }
+  }
+
   /// 참가 신청. 성공하면 빙고판이 담긴 회차를 돌려준다.
   Future<RunningWeek> participate(String weekId, ParticipationForm form) async {
     try {

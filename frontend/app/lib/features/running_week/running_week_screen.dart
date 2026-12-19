@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../../services/service_locator.dart';
 import '../../theme/app_theme.dart';
+import '../../utils/formatters.dart';
 import '../../utils/transient_messenger.dart';
 import '../../widgets/stamp_tone.dart';
 import 'participation_form_screen.dart';
@@ -17,12 +18,16 @@ class RunningWeekScreen extends StatefulWidget {
     super.key,
     required this.week,
     required this.onOpenCourse,
+    this.isHistory = false,
   });
 
   final RunningWeek week;
 
   /// 코스 완주 스탬프 칸을 누르면 그 코스 안내(러닝 탭)로 보낸다.
   final ValueChanged<String> onOpenCourse;
+
+  /// 마이페이지 이벤트 참여 기록에서 열었을 때. 새로고침은 my-bingo로 받는다.
+  final bool isHistory;
 
   @override
   State<RunningWeekScreen> createState() => _RunningWeekScreenState();
@@ -34,7 +39,10 @@ class _RunningWeekScreenState extends State<RunningWeekScreen> {
 
   Future<void> _reload() async {
     try {
-      final week = await Services.instance.runningWeek.loadCurrent();
+      final service = Services.instance.runningWeek;
+      final week = widget.isHistory
+          ? await service.loadMyBingo(_week.id)
+          : await service.loadCurrent();
       if (!mounted) return;
       if (week == null) {
         // 그 사이 공개가 끝났다.
@@ -61,7 +69,8 @@ class _RunningWeekScreenState extends State<RunningWeekScreen> {
     final stamp = cell.stamp;
     if (stamp == null) return;
     final courseId = stamp.courseId;
-    if (courseId != null) {
+    // 끝난 회차는 달려도 칸이 안 채워지므로 코스로 보내지 않고 상세만 보여준다.
+    if (courseId != null && !_week.hasEnded) {
       Navigator.of(context).popUntil((route) => route.isFirst);
       widget.onOpenCourse(courseId);
       return;
@@ -118,7 +127,13 @@ class _RunningWeekScreenState extends State<RunningWeekScreen> {
               ? const EdgeInsets.only(bottom: 40)
               : const EdgeInsets.fromLTRB(20, 8, 20, 40),
           children: week.participated
-              ? [_BingoView(week: week, onTapCell: _openCell)]
+              ? [
+                  _BingoView(
+                    week: week,
+                    onTapCell: _openCell,
+                    ended: week.hasEnded,
+                  ),
+                ]
               : [_IntroView(week: week, onStart: _start)],
         ),
       ),
@@ -166,12 +181,26 @@ class _IntroView extends StatelessWidget {
 }
 
 class _BingoView extends StatelessWidget {
-  const _BingoView({required this.week, required this.onTapCell});
+  const _BingoView({
+    required this.week,
+    required this.onTapCell,
+    this.ended = false,
+  });
 
   final RunningWeek week;
   final ValueChanged<BingoCell> onTapCell;
 
+  /// 끝난 회차. 안내 문구를 기간으로 바꾸고 경품 안내 카드를 뺀다.
+  final bool ended;
+
   static const Color background = Color(0xFFF5F5F5);
+
+  static String _endedCaption(RunningWeek week) {
+    final start = week.startsAt;
+    final end = week.endsAt;
+    if (start == null || end == null) return '종료된 러닝위크예요';
+    return '${Formatters.date(start)} ~ ${Formatters.date(end)} · 종료';
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -224,14 +253,13 @@ class _BingoView extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: 6),
-              const Text(
-                '제주 곳곳을 달리며 한 칸씩 채워보세요',
-                style: TextStyle(fontSize: 14, color: AppColors.muted),
+              Text(
+                ended ? _endedCaption(week) : '제주 곳곳을 달리며 한 칸씩 채워보세요',
+                style: const TextStyle(fontSize: 14, color: AppColors.muted),
               ),
               const SizedBox(height: 16),
               _Board(cells: bingo.cells, onTapCell: onTapCell),
-              const SizedBox(height: 16),
-              const _InfoCard(),
+              if (!ended) ...[const SizedBox(height: 16), const _InfoCard()],
             ],
           ),
         ),
