@@ -11,9 +11,10 @@
 #
 # - AAB: 플레이콘솔은 릴리즈 키 서명만 받는다. android/key.properties가 없으면 debug 키로
 #   서명돼 업로드가 거부되므로 기본은 중단한다. 파이프라인 확인용이면 --debug-key.
-# - iOS: `flutter build ipa`가 build/ios/archive/Runner.xcarchive를 만든다. ipa export는
-#   서명 설정에 따라 실패할 수 있는데, 아카이브만 있으면 Organizer에서 Distribute로 올릴 수
-#   있으므로 export 실패는 경고로만 알리고 계속 간다.
+# - iOS: 아카이브만 만든다(ipa는 안 만든다 — 배포는 Organizer의 Distribute로 한다).
+#   `flutter build ipa`는 export까지 시도하므로 쓰지 않고, Flutter 설정만 맞춘 뒤
+#   (`flutter build ios --config-only`: Generated.xcconfig, 플러그인 패키지 최소 iOS 버전)
+#   `xcodebuild archive`로 build/ios/archive/Runner.xcarchive를 만든다.
 # - 아카이브를 `open`하면 Xcode가 Organizer에 등록해 보여준다.
 
 set -uo pipefail
@@ -58,15 +59,13 @@ fi
 
 if [ "$TARGET" != "android" ]; then
   echo "== iOS 아카이브"
-  # 지난 빌드 산출물을 지워 둔다 — 안 그러면 export 실패 시 옛 ipa가 결과로 잡힌다.
-  rm -rf "$ARCHIVE" "$APP/build/ios/ipa"
-  # export 실패(프로비저닝 프로파일 등)여도 flutter는 0으로 끝난다. 아카이브 유무로 판단한다.
-  if ! flutter build ipa --release; then
-    if [ -d "$ARCHIVE" ]; then
-      echo "   (ipa export는 실패했지만 아카이브는 만들어짐 — Organizer에서 Distribute 가능)"
-    else
-      echo "!! iOS 아카이브 빌드 실패" >&2; FAIL=1
-    fi
+  rm -rf "$ARCHIVE"
+  if ! flutter build ios --release --config-only; then
+    echo "!! iOS 설정(flutter build ios --config-only) 실패" >&2; FAIL=1
+  elif ! xcodebuild -workspace ios/Runner.xcworkspace -scheme Runner -configuration Release \
+      -destination 'generic/platform=iOS' -archivePath "$ARCHIVE" \
+      -allowProvisioningUpdates -quiet archive; then
+    echo "!! iOS 아카이브 빌드 실패" >&2; FAIL=1
   elif [ ! -d "$ARCHIVE" ]; then
     echo "!! iOS 아카이브가 만들어지지 않음" >&2; FAIL=1
   fi
@@ -74,9 +73,7 @@ fi
 
 echo "== 결과"
 [ -f "$AAB" ] && echo "   AAB: $AAB ($(du -h "$AAB" | cut -f1))"
-[ -d "$ARCHIVE" ] && echo "   아카이브: $ARCHIVE"
-IPA="$(ls -t "$APP"/build/ios/ipa/*.ipa 2>/dev/null | head -1 || true)"
-[ -n "$IPA" ] && echo "   IPA: $IPA"
+[ -d "$ARCHIVE" ] && echo "   아카이브: $ARCHIVE ($(du -sh "$ARCHIVE" | cut -f1))"
 
 if [ "$OPEN" = 1 ]; then
   [ "$TARGET" != "ios" ] && [ -f "$AAB" ] && open -R "$AAB"
