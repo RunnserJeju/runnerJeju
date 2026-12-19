@@ -72,6 +72,9 @@ enum LogName {
   // 커뮤니티
   eventDetailOpen('event_detail_open'),
   externalLinkOpen('external_link_open'),
+  // 챌린지런
+  challengeCertify('challenge_certify'),
+  challengeCertifyFailed('challenge_certify_failed'),
   // 계정
   login('login'),
   loginFailed('login_failed'),
@@ -91,6 +94,7 @@ abstract final class LogKeys {
   static const noticeId = 'notice_id';
   static const partnerId = 'partner_id';
   static const eventId = 'event_id';
+  static const challengeId = 'challenge_id';
   static const url = 'url';
   static const source = 'source';
   static const section = 'section';
