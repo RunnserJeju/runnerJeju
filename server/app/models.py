@@ -1,10 +1,11 @@
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 
 from sqlalchemy import (
     text,
     Boolean,
     CheckConstraint,
+    Date,
     DateTime,
     Float,
     ForeignKey,
@@ -695,12 +696,12 @@ class CommunityBanner(Base):
 class ChallengeRun(Base):
     """챌린지런 한 건. 외부 브랜드와 함께 여는 기간제 러닝 챌린지다.
 
-    지금은 참가 신청만 받는다. 완주 판정·보상은 컬럼을 더해 붙인다(예정).
-
     - apply_starts_at ~ ends_at: 앱에 보이는 기간
     - apply_starts_at ~ apply_ends_at: 신청을 받는 기간. apply_ends_at이 비면 ends_at까지 받는다
-    - starts_at ~ ends_at: 챌린지 진행 기간. 시작 전에는 앱이 "○월 ○일 오픈 예정"으로 보여준다
+    - starts_at ~ ends_at: 챌린지 진행 기간(러닝 인증을 받는 기간). 시작 전에는 앱이
+      "○월 ○일 오픈 예정"으로 보여준다
     - purchase_url: 신청을 마친 사람에게만 내려가는 구매 링크
+    - rules: 러닝 인증 규칙(app.challenge_stamps.Rules). 비면 신청만 받는 챌린지다
     """
 
     __tablename__ = "challenge_runs"
@@ -721,12 +722,69 @@ class ChallengeRun(Base):
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
     # 'public' | 'admin'. 기본 admin — 운영자 계정으로 확인한 뒤 공개로 바꾼다.
     visibility: Mapped[str] = mapped_column(String(20), default="admin")
+    # {"min_distance_m": 5000, "per_day": 1, "per_week": 3, "period_days": 7, ...}
+    rules: Mapped[dict | None] = mapped_column(JSONB, default=None)
 
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )
+
+
+class ChallengeStamp(Base):
+    """챌린지 스탬프 한 개 — 사용자가 러닝을 인증해 받은 것. 코스 스탬프(stamps)와 별개로
+    챌린지 화면에만 찍힌다.
+
+    인증 근거는 앱 기록(run_id) 또는 가민·순토 활동(source + activity_id) 중 하나다. 같은
+    근거로 한 챌린지에서 두 번 받지 못한다. 회차는 period_starts_at(그 회차의 시작 시각)으로
+    가린다 — 운영자가 오픈 전에 미리 인증해 본 스탬프는 실제 회차와 겹치지 않아 집계에서 빠진다.
+    """
+
+    __tablename__ = "challenge_stamps"
+    __table_args__ = (
+        Index(
+            "uq_challenge_stamp_run",
+            "challenge_run_id",
+            "run_id",
+            unique=True,
+            postgresql_where=text("run_id IS NOT NULL"),
+        ),
+        Index(
+            "uq_challenge_stamp_activity",
+            "challenge_run_id",
+            "source",
+            "activity_id",
+            unique=True,
+            postgresql_where=text("activity_id IS NOT NULL"),
+        ),
+        Index("ix_challenge_stamps_challenge_user", "challenge_run_id", "user_id"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
+    )
+    challenge_run_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("challenge_runs.id", ondelete="RESTRICT")
+    )
+    user_id: Mapped[str] = mapped_column(String(100))
+    # 'app' | 'garmin' | 'suunto'
+    source: Mapped[str] = mapped_column(String(20))
+    run_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("runs.id", ondelete="SET NULL"), default=None
+    )
+    activity_id: Mapped[str | None] = mapped_column(String(100), default=None)
+    url: Mapped[str | None] = mapped_column(String(500), default=None)
+
+    run_started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    # 러닝을 시작한 날(KST). 하루 개수 제한에 쓴다.
+    run_date: Mapped[date] = mapped_column(Date)
+    period_starts_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    distance_meters: Mapped[float] = mapped_column(Float)
+
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
     )
 
 

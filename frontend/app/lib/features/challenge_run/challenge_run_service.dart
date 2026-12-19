@@ -31,7 +31,10 @@ class ChallengeRunService {
   }
 
   /// 참가 신청. 성공하면 구매 링크가 담긴 챌린지를 돌려준다.
-  Future<ChallengeRun> apply(String id, ApplicationSubmission submission) async {
+  Future<ChallengeRun> apply(
+    String id,
+    ApplicationSubmission submission,
+  ) async {
     try {
       final response = await _client.dio.post(
         '/challenge-runs/$id/applications',
@@ -46,6 +49,37 @@ class ChallengeRunService {
       throw AppException(message, e);
     } catch (e) {
       throw AppException('참가 신청에 실패했어요.', e);
+    }
+  }
+
+  /// 이번 회차에 인증할 수 있는 내 앱 기록(최근순). 못 하는 기록은 이유와 함께 온다.
+  Future<List<CertifiableRun>> loadCertifiableRuns(String id) async {
+    try {
+      final response = await _client.dio.get(
+        '/challenge-runs/$id/certifiable-runs',
+      );
+      return [
+        for (final run in response.data as List)
+          CertifiableRun.fromJson(run as Map<String, dynamic>),
+      ];
+    } catch (e) {
+      throw AppException('기록을 불러오지 못했어요.', e);
+    }
+  }
+
+  /// 러닝 인증 — 앱 기록([runId])이나 가민·순토 링크([url]) 하나. 통과하면 진행판이 바뀐 챌린지.
+  /// 거절되면 서버 문구(거리 미달, 이번 주 아님 등)를 담은 [AppException].
+  Future<ChallengeRun> certify(String id, {String? runId, String? url}) async {
+    try {
+      final response = await _client.dio.post(
+        '/challenge-runs/$id/certifications',
+        data: {'run_id': ?runId, 'url': ?url},
+      );
+      return ChallengeRun.fromJson(response.data as Map<String, dynamic>);
+    } on DioException catch (e) {
+      throw AppException(_serverMessage(e) ?? '인증에 실패했어요.', e);
+    } catch (e) {
+      throw AppException('인증에 실패했어요.', e);
     }
   }
 

@@ -37,8 +37,8 @@ import 'partner_preview_sheet.dart';
 /// 같은 화면에서 끝난다. 기본 상태에서는 지도 아래에 코스 탐색 시트가 살짝만
 /// 올라와 있다 — 끌어올리거나 '코스 탐색'을 누르면 현위치에서 가까운 순으로
 /// 코스 목록이 펼쳐지고, 지도에서 코스를 고르면 그 자리에 상세 시트가 온다.
-/// 코스 없이 달리는 자유 러닝은 진입점을 뺐다([_startRun]은 아직 코스 없이도
-/// 돌아간다). 러닝 화면([RunScreen])과 기록 로직은 그대로 두고,
+/// 코스 없이 달리는 자유 러닝은 하단 가운데 '자유 러닝' 버튼으로 시작한다([_startRun]에
+/// 코스 없이). 러닝 화면([RunScreen])과 기록 로직은 그대로 두고,
 /// 거기까지 가는 길만 이 화면이 대신한다.
 ///
 /// 다른 탭(홈 카드·마이페이지 찜한 코스)에서 코스를 열 때는 [RunningScreenState.openCourse]로
@@ -1053,9 +1053,16 @@ class RunningScreenState extends State<RunningScreen> {
               ),
             ),
           ),
-          // 내 위치 버튼은 우하단, 접힌 탐색 시트 바로 위. 코스 상세 시트가 떠
-          // 있을 때는 시트가 그 자리를 덮으므로 숨긴다.
-          if (selected == null && _selectedPartner == null)
+          // 자유 러닝은 하단 가운데, 내 위치 버튼은 우하단. 둘 다 접힌 탐색 시트 바로 위이고,
+          // 코스·업체 상세 시트가 떠 있을 때는 시트가 그 자리를 덮으므로 숨긴다.
+          // Center는 버튼 밖을 누른 것을 지도로 그대로 넘긴다.
+          if (selected == null && _selectedPartner == null) ...[
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: CourseListSheet.peekHeight + 12,
+              child: Center(child: _FreeRunButton(onTap: () => _startRun())),
+            ),
             Positioned(
               right: 16,
               bottom: CourseListSheet.peekHeight + 12,
@@ -1065,6 +1072,7 @@ class RunningScreenState extends State<RunningScreen> {
                 onTap: _moveToMyLocation,
               ),
             ),
+          ],
           // 목록 시트는 상세가 떠 있는 동안에도 트리에 남겨 가려만 둔다. 상세를 닫으면
           // 보던 높이와 스크롤 위치 그대로 돌아온다.
           if (_isPartnerMode)
@@ -1379,6 +1387,44 @@ class _ActionChip extends StatelessWidget {
                 ),
               ),
             ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 코스 없이 바로 달리는 버튼. 기록은 코스 러닝과 같이 저장되고 완주 검증만 없다.
+class _FreeRunButton extends StatelessWidget {
+  const _FreeRunButton({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: AppColors.ink,
+      elevation: 2,
+      shadowColor: Colors.black26,
+      shape: const StadiumBorder(),
+      child: InkWell(
+        onTap: onTap,
+        customBorder: const StadiumBorder(),
+        child: const SizedBox(
+          height: 44,
+          child: Padding(
+            padding: EdgeInsets.symmetric(horizontal: 20),
+            child: Center(
+              widthFactor: 1,
+              child: Text(
+                '자유 러닝',
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: 14,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
           ),
         ),
       ),

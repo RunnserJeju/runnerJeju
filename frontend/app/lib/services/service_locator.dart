@@ -16,6 +16,7 @@ import '../api/user_log_api.dart';
 import '../api/verification_api.dart';
 import '../config/app_config.dart';
 import '../features/challenge_run/challenge_run_service.dart';
+import '../features/event_history/event_history.dart';
 import '../features/running_week/running_week_service.dart';
 import '../network/api_client.dart';
 import '../network/client_context_interceptor.dart';
@@ -121,6 +122,9 @@ class Services {
 
   /// 챌린지런(참가 신청, 신청 뒤 구매 링크).
   late final ChallengeRunService challengeRun = ChallengeRunService(apiClient);
+
+  /// 마이페이지 이벤트 참여 기록(러닝위크 등).
+  late final EventHistoryService eventHistory = EventHistoryService(apiClient);
   late final StampService stamp = StampService(StampApi(apiClient));
 
   /// 내 쿠폰(마이페이지, 완주 직후 획득 연출).

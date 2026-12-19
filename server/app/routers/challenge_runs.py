@@ -1,9 +1,10 @@
 """챌린지런 — 앱용 조회·참가 신청 API. 운영툴은 app.admin.challenge_runs에 있다.
 
-신청 폼은 공용 폼(app.forms.CHALLENGE_RUN_FORM)이다. 지금은 신청만 받고, 완주 판정·보상은
-나중에 붙는다.
+신청 폼은 공용 폼(app.forms.CHALLENGE_RUN_FORM)이다. 러닝 인증(챌린지 스탬프)은
+app.challenge_stamps가 판정하고, 여기서는 받고 돌려주기만 한다.
 """
 
+import logging
 import uuid
 from datetime import datetime, timedelta, timezone
 
@@ -12,12 +13,18 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app import forms
+from app import challenge_stamps, external_run, forms
 from app.db import get_db
 from app.deps import current_user_id, current_user_is_admin
-from app.models import ChallengeRun, ChallengeRunApplication
-from app.schemas import ApplicationCreate, ChallengeRunOut
+from app.models import ChallengeRun, ChallengeRunApplication, Run
+from app.schemas import (
+    ApplicationCreate,
+    CertifiableRunOut,
+    ChallengeCertificationCreate,
+    ChallengeRunOut,
+)
 
+logger = logging.getLogger(__name__)
 router = APIRouter(tags=["challenge-runs"])
 
 FORM = forms.CHALLENGE_RUN_FORM
@@ -54,7 +61,7 @@ def applied(db: Session, challenge_id: uuid.UUID, user_id: str) -> bool:
     )
 
 
-def _to_out(db: Session, challenge: ChallengeRun, user_id: str) -> dict:
+def _to_out(db: Session, challenge: ChallengeRun, user_id: str, *, is_admin: bool) -> dict:
     has_applied = applied(db, challenge.id, user_id)
     return {
         "id": challenge.id,
@@ -69,6 +76,9 @@ def _to_out(db: Session, challenge: ChallengeRun, user_id: str) -> dict:
         # 신청한 사람만 받는 링크라 앱에서 숨기는 것으로는 부족하다 — 응답에서 뺀다.
         "purchase_url": challenge.purchase_url if has_applied else None,
         "form": FORM.to_out(),
+        "board": challenge_stamps.board(
+            db, challenge, user_id, is_admin=is_admin, now=datetime.now(timezone.utc)
+        ),
     }
 
 
@@ -92,7 +102,7 @@ def get_challenge_run(
 ):
     """챌린지 하나와 내 신청 여부, 신청 폼. 노출 중이 아니면 404."""
     challenge = _load_visible_or_404(db, challenge_id, is_admin=is_admin)
-    return _to_out(db, challenge, user_id)
+    return _to_out(db, challenge, user_id, is_admin=is_admin)
 
 
 @router.post(
@@ -147,4 +157,98 @@ def apply(
         db.rollback()
         raise HTTPException(status_code=409, detail="이미 참가 신청을 했어요.") from None
 
-    return _to_out(db, challenge, user_id)
+    return _to_out(db, challenge, user_id, is_admin=is_admin)
+
+
+@router.get(
+    "/challenge-runs/{challenge_id}/certifiable-runs", response_model=list[CertifiableRunOut]
+)
+def list_certifiable_runs(
+    challenge_id: uuid.UUID,
+    db: Session = Depends(get_db),
+    user_id: str = Depends(current_user_id),
+    is_admin: bool = Depends(current_user_is_admin),
+):
+    """이번 회차에 신청 뒤 달린 내 앱 기록(최근순)과 각각 인증할 수 있는지."""
+    challenge = _load_visible_or_404(db, challenge_id, is_admin=is_admin)
+    return challenge_stamps.certifiable_runs(
+        db, challenge, user_id, is_admin=is_admin, now=datetime.now(timezone.utc)
+    )
+
+
+@router.post(
+    "/challenge-runs/{challenge_id}/certifications",
+    response_model=ChallengeRunOut,
+    status_code=201,
+)
+def certify(
+    challenge_id: uuid.UUID,
+    payload: ChallengeCertificationCreate,
+    db: Session = Depends(get_db),
+    user_id: str = Depends(current_user_id),
+    is_admin: bool = Depends(current_user_is_admin),
+):
+    """러닝 인증 — 앱 기록이나 가민·순토 링크로 챌린지 스탬프 하나. 통과하면 진행판이 바뀐 챌린지를 돌려준다.
+
+    거절은 detail에 사용자에게 보여줄 문구를 담는다(규칙에 안 맞으면 422, 이미 했거나 다 모았으면 409).
+    """
+    challenge = _load_visible_or_404(db, challenge_id, is_admin=is_admin)
+    now = datetime.now(timezone.utc)
+    try:
+        if payload.run_id is not None:
+            run = db.get(Run, payload.run_id)
+            if run is None or run.user_id != user_id:
+                raise HTTPException(status_code=404, detail="러닝 기록을 찾을 수 없어요.")
+            if challenge_stamps.run_used(db, challenge.id, run.id):
+                raise HTTPException(status_code=409, detail="이미 인증한 기록이에요.")
+            challenge_stamps.certify(
+                db,
+                challenge,
+                user_id,
+                challenge_stamps.Candidate(run.started_at, run.distance_meters),
+                is_admin=is_admin,
+                now=now,
+                source="app",
+                run_id=run.id,
+            )
+        else:
+            url = (payload.url or "").strip()
+            ref = external_run.parse_url(url)
+            if ref is None:
+                raise HTTPException(
+                    status_code=422, detail="가민 또는 순토의 활동 링크를 넣어 주세요."
+                )
+            if challenge_stamps.activity_used(db, challenge.id, ref.source, ref.activity_id):
+                raise HTTPException(status_code=409, detail="이미 인증한 링크예요.")
+            try:
+                activity = external_run.fetch(ref)
+            except external_run.ExternalRunError as e:
+                logger.warning(
+                    "챌린지 링크 추출 실패 %s %s: %s", ref.source, ref.activity_id, e.message
+                )
+                raise HTTPException(status_code=422, detail=e.message) from None
+            if activity.started_at is None or activity.distance_meters is None:
+                raise HTTPException(
+                    status_code=422, detail="활동의 시작 시각이나 거리를 읽지 못했어요."
+                )
+            challenge_stamps.certify(
+                db,
+                challenge,
+                user_id,
+                challenge_stamps.Candidate(activity.started_at, activity.distance_meters),
+                is_admin=is_admin,
+                now=now,
+                source=ref.source,
+                activity_id=ref.activity_id,
+                url=url[:500],
+            )
+        db.commit()
+    except challenge_stamps.CertifyError as e:
+        db.rollback()
+        raise HTTPException(status_code=e.status, detail=e.message) from None
+    except IntegrityError:
+        # 같은 기록·링크가 동시에 두 번 들어왔다(uq_challenge_stamp_run / _activity).
+        db.rollback()
+        raise HTTPException(status_code=409, detail="이미 인증한 기록이에요.") from None
+
+    return _to_out(db, challenge, user_id, is_admin=is_admin)

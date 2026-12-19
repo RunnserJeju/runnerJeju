@@ -23,7 +23,7 @@ argument-hint: "[android|ios|all] [--no-open] [--debug-key]"
 ## 하는 일
 
 1. `flutter build appbundle --release` → `frontend/app/build/app/outputs/bundle/release/app-release.aab`
-2. `flutter build ipa --release` → `frontend/app/build/ios/archive/Runner.xcarchive` (+ export가 되면 `build/ios/ipa/*.ipa`)
+2. `flutter build ios --release --config-only` 후 `xcodebuild archive` → `frontend/app/build/ios/archive/Runner.xcarchive` (ipa는 만들지 않는다)
 3. Finder에서 AAB를 선택한 상태로 띄움(`open -R`) → 플레이콘솔에 드래그해 업로드
 4. 아카이브를 Xcode로 열어 Organizer에 등록(`open Runner.xcarchive`) → Distribute App / TestFlight 업로드는 Organizer에서 사용자가 직접
 
@@ -33,5 +33,5 @@ argument-hint: "[android|ios|all] [--no-open] [--debug-key]"
 2. 빌드 전에 `flutter analyze`를 먼저 돌려 이슈가 없는지 본다. 이슈가 있으면 빌드하지 않고 알린다.
 3. `pubspec.yaml`의 `version`을 결과에 같이 적는다. 스토어에 같은 빌드 번호는 두 번 못 올리므로 버전/빌드 번호를 올렸는지 사용자에게 확인한다(스크립트는 올리지 않는다).
 4. **AAB는 릴리즈 키 서명이 필수다.** `frontend/app/android/key.properties`가 없으면 스크립트가 AAB를 만들지 않고 멈춘다. 이때는 키스토어가 있는 환경에서 빌드해야 한다고 알린다. `--debug-key`는 파이프라인 확인용일 뿐 업로드가 거부된다.
-5. ipa export가 실패해도 아카이브가 있으면 성공으로 본다. Organizer에서 바로 Distribute할 수 있기 때문이다. 아카이브 자체가 없으면 실패이고, 출력 마지막 30줄을 보고한다.
+5. iOS는 아카이브만 만든다. 배포는 Organizer의 Distribute로만 하므로 ipa(`flutter build ipa`, export)는 만들지 않는다. 아카이브가 없으면 실패이고, 출력 마지막 30줄을 보고한다.
 6. APK(`flutter build apk`)나 `flutter build ios`(Runner.app)는 쓰지 않는다. 플레이콘솔은 AAB만 받고, Runner.app은 Organizer에 뜨지 않는다.

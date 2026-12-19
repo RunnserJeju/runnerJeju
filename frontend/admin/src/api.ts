@@ -689,9 +689,46 @@ export interface ChallengeRun {
   ends_at: string
   is_active: boolean
   visibility: CourseVisibility
+  /** 러닝 인증 규칙. null이면 신청만 받는 챌린지. */
+  rules: ChallengeRules | null
   application_count: number
   created_at: string
   updated_at: string
+}
+
+/** 러닝 인증 규칙(서버 ChallengeRules). 회차는 진행 시작부터 period_days일씩 자른다. */
+export interface ChallengeRules {
+  min_distance_m: number
+  per_day: number
+  per_week: number
+  period_days: number
+  stamp_image_url: string | null
+  board_image_url?: string | null
+  /** 진행판 그림 위 칸 자리(비율). 비면 서버 기본값(NESCL 진행판 그림). */
+  board_layout?: {
+    aspect: number
+    columns: number[]
+    rows: number[]
+    stamp_size: number
+  } | null
+}
+
+/** 챌린지 스탬프 한 개. week가 null이면 운영자의 오픈 전 미리보기 스탬프(집계 제외). */
+export interface ChallengeStampRow {
+  id: string
+  user_id: string
+  nickname: string | null
+  email: string | null
+  /** app | garmin | suunto */
+  source: string
+  run_id: string | null
+  url: string | null
+  run_started_at: string
+  run_date: string
+  period_starts_at: string
+  week: number | null
+  distance_meters: number
+  created_at: string
 }
 
 export interface ChallengeRunPayload {
@@ -749,6 +786,11 @@ export function listChallengeRunApplications(
 ): Promise<{ form: ApplicationForm; applications: ChallengeRunApplication[] }> {
   return request(`/admin/challenge-runs/${id}/applications`)
 }
+
+export function listChallengeStamps(id: string): Promise<ChallengeStampRow[]> {
+  return request(`/admin/challenge-runs/${id}/stamps`)
+}
+
 
 // --- 공지 ---------------------------------------------------------------
 

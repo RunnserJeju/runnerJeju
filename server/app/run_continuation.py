@@ -1,6 +1,6 @@
-"""이어달리기: 완주하지 못한 코스 러닝에 나중에 달린 구간을 이어 붙인다.
+"""이어달리기: 완주하지 못한 코스 러닝이나 자유 러닝에 나중에 달린 구간을 이어 붙인다.
 
-이어 달릴 수 있는 기록은 오늘(KST)을 포함한 최근 7일 안에 시작한 미완주 기록이다.
+이어 달릴 수 있는 기록은 오늘(KST)을 포함한 최근 7일 안에 시작한 기록이다(코스 러닝은 미완주만).
 기준은 기록의 처음 시작 시각(started_at)이라, 여러 번 이어 달려도 기한이 늘지 않는다.
 목록(GET /runs/continuable)과 이어 붙이기가 같은 경계를 써야 목록에 보인 기록이
 저장 때 거부되지 않는다.
@@ -34,6 +34,7 @@ def continuable_since(now: datetime) -> datetime:
 def is_continuable(run_started_at: datetime, *, at: datetime) -> bool:
     """[at] 시각에 이 기록이 이어 달릴 수 있는 기간 안이었는지."""
     return run_started_at >= continuable_since(at)
+
 
 
 def has_segment(run: Run, segment_id: uuid.UUID) -> bool:

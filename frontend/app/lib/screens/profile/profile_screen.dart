@@ -1,6 +1,7 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 
+import '../../features/event_history/event_history_screen.dart';
 import '../../models/app_notification.dart';
 import '../../models/run_record.dart';
 import '../../models/user.dart';
@@ -136,6 +137,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 FavoriteCoursesScreen(
                   onOpenCourse: (id) =>
                       widget.onOpenCourse(id, LogSource.favorite),
+                ),
+              ),
+            ),
+            _MenuEntry(
+              icon: Icons.emoji_events_rounded,
+              label: '이벤트 참여 기록',
+              onTap: () => _push(
+                'event_history',
+                EventHistoryScreen(
+                  onOpenCourse: (id) =>
+                      widget.onOpenCourse(id, LogSource.profile),
                 ),
               ),
             ),

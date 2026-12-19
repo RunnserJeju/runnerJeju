@@ -6,7 +6,7 @@
 
 import uuid
 
-from sqlalchemy import select
+from sqlalchemy import select, true
 from sqlalchemy.orm import Session
 
 from app import coupon_rules, stamp_rules
@@ -34,8 +34,11 @@ def completed_lines(acquired: list[bool]) -> int:
     return sum(1 for line in _LINES if all(acquired[i] for i in line))
 
 
-def board(db: Session, week: RunningWeek, user_id: str) -> dict | None:
-    """빙고판 25칸과 칸별 획득 여부, 완성 줄 수. 배치를 아직 안 짰으면 None."""
+def board(
+    db: Session, week: RunningWeek, user_id: str, *, include_inactive: bool = False
+) -> dict | None:
+    """빙고판 25칸과 칸별 획득 여부, 완성 줄 수. 배치를 아직 안 짰으면 None.
+    include_inactive: 지난 회차 기록용. 나중에 끈 스탬프도 칸에 그대로 둔다."""
     raw_ids = week.bingo_stamp_ids or []
     if not raw_ids:
         return None
@@ -45,7 +48,8 @@ def board(db: Session, week: RunningWeek, user_id: str) -> dict | None:
         d.id: d
         for d in db.execute(
             select(StampDefinition).where(
-                StampDefinition.id.in_(ids), StampDefinition.is_active.is_(True)
+                StampDefinition.id.in_(ids),
+                true() if include_inactive else StampDefinition.is_active.is_(True),
             )
         ).scalars()
     }

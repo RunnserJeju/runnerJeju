@@ -4,13 +4,15 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../services/service_locator.dart';
 import '../../theme/app_theme.dart';
 import '../../utils/transient_messenger.dart';
+import 'challenge_board.dart';
+import 'challenge_certify_sheet.dart';
 import 'challenge_run.dart';
 import 'challenge_run_apply_screen.dart';
 
 /// 챌린지런 화면. 커뮤니티 배너(app:challenge-run/{id})로 들어온다.
 ///
-/// 지금은 신청만 받는다 — 소개, 오픈 예정 안내, 신청 버튼, 신청 뒤 구매 링크.
-/// 스탬프판 등 화면 구성은 신청 작업 뒤에 채운다.
+/// 소개, 진행판(서버가 보여줄 때) 또는 오픈 예정 안내, '러닝 인증하기', 신청 버튼, 신청 뒤 구매 링크.
+/// 진행판은 오픈 뒤 모두에게, 그 전에는 운영자 계정에만 서버가 내려준다.
 class ChallengeRunScreen extends StatefulWidget {
   const ChallengeRunScreen({super.key, required this.challengeId});
 
@@ -66,6 +68,13 @@ class _ChallengeRunScreenState extends State<ChallengeRunScreen> {
     }
   }
 
+  Future<void> _certify(ChallengeRun challenge) async {
+    final updated = await showChallengeCertifySheet(context, challenge);
+    if (updated == null || !mounted) return;
+    setState(() => _challenge = updated);
+    _messenger.show(context, '챌린지 스탬프를 받았어요.');
+  }
+
   Future<void> _openPurchase(String url) async {
     final uri = Uri.tryParse(url);
     final opened =
@@ -111,7 +120,21 @@ class _ChallengeRunScreenState extends State<ChallengeRunScreen> {
             ),
           ),
         ],
-        if (!challenge.isOpen) ...[
+        if (challenge.board case final board?) ...[
+          const SizedBox(height: 24),
+          if (board.preview) ...[
+            const _PreviewNotice(),
+            const SizedBox(height: 10),
+          ],
+          ChallengeBoardView(board: board),
+          if (challenge.applied) ...[
+            const SizedBox(height: 12),
+            FilledButton(
+              onPressed: board.canCertify ? () => _certify(challenge) : null,
+              child: Text(_certifyLabel(board)),
+            ),
+          ],
+        ] else if (!challenge.isOpen) ...[
           const SizedBox(height: 24),
           _OpenNotice(startsAt: challenge.startsAt),
         ],
@@ -122,9 +145,12 @@ class _ChallengeRunScreenState extends State<ChallengeRunScreen> {
             child: Text(challenge.canApply ? '참가 신청하기' : '신청이 마감되었습니다'),
           )
         else ...[
-          const _AppliedBadge(),
-          if (challenge.purchaseUrl case final url?) ...[
+          // 진행판이 뜨면 신청 완료 안내는 뺀다 — 인증 버튼이 있으면 신청한 것이 드러난다.
+          if (challenge.board == null) ...[
+            const _AppliedBadge(),
             const SizedBox(height: 12),
+          ],
+          if (challenge.purchaseUrl case final url?) ...[
             FilledButton(
               onPressed: () => _openPurchase(url),
               child: const Text('네스클 시크릿 구매 링크'),
@@ -136,10 +162,38 @@ class _ChallengeRunScreenState extends State<ChallengeRunScreen> {
   }
 }
 
+String _certifyLabel(ChallengeBoard board) {
+  if (board.canCertify) return '러닝 인증하기';
+  final week = board.currentWeek;
+  if (week == null) return '인증 기간이 아니에요';
+  if (week.completed) return '이번 주 스탬프를 모두 모았어요';
+  return '러닝 인증하기';
+}
+
+/// 운영자의 오픈 전 미리보기 표시. 여기서 받은 스탬프는 실제 집계에 안 잡힌다.
+class _PreviewNotice extends StatelessWidget {
+  const _PreviewNotice();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: AppColors.tintAmber.withValues(alpha: 0.12),
+        borderRadius: AppRadius.md,
+      ),
+      child: const Text(
+        '운영자용 미리보기 입니다.',
+        style: TextStyle(fontSize: 12, height: 1.4, color: AppColors.textBody),
+      ),
+    );
+  }
+}
+
 /// 챌린지 시작 전 안내. 스탬프판 미리보기 그림을 어둡게 깔고 오픈 날짜를 얹는다.
 ///
-/// 그림은 이번 챌린지(NESCL) 시안을 앱 에셋으로 넣어 둔 임시본이다. 실제 스탬프판(배경·도장
-/// 이미지를 데이터로 받아 앱이 칸을 그림)은 완주 판정과 함께 만든다.
+/// 그림은 이번 챌린지(NESCL) 시안을 앱 에셋으로 넣어 둔 것이다. 오픈 뒤(운영자는 오픈 전에도)
+/// 보이는 진행판은 서버가 내려주는 그림(rules.board_image_url)으로 그린다.
 class _OpenNotice extends StatelessWidget {
   const _OpenNotice({required this.startsAt});
 

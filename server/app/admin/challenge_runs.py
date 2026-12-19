@@ -1,5 +1,5 @@
-"""운영자 전용 챌린지런 API — 목록/등록/수정 + 신청자 목록. 앱 조회·신청은
-app.routers.challenge_runs에 있다.
+"""운영자 전용 챌린지런 API — 목록/등록/수정 + 신청자 목록 + 챌린지 스탬프 목록(조회).
+앱 조회·신청·인증은 app.routers.challenge_runs에 있다.
 
 삭제는 없다 — 신청(개인정보 기록)이 걸려 있을 수 있어 is_active로 끈다.
 """
@@ -10,12 +10,14 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import String, cast, func, select
 from sqlalchemy.orm import Session
 
+from app import challenge_stamps
 from app.db import get_db
-from app.models import ChallengeRun, ChallengeRunApplication, User
+from app.models import ChallengeRun, ChallengeRunApplication, ChallengeStamp, User
 from app.routers.challenge_runs import FORM
 from app.schemas import (
     AdminApplicationListOut,
     AdminChallengeRunOut,
+    AdminChallengeStampOut,
     ChallengeRunCreate,
     ChallengeRunUpdate,
 )
@@ -40,6 +42,10 @@ def _apply(challenge: ChallengeRun, payload: ChallengeRunCreate) -> None:
     challenge.ends_at = payload.ends_at
     challenge.is_active = payload.is_active
     challenge.visibility = payload.visibility
+    # 운영툴 화면은 아직 규칙을 다루지 않아 rules를 안 보낸다. 보낸 경우에만 바꾼다
+    # (규칙·그림 편집 화면은 공용으로 뺄 범위를 정한 뒤 붙인다).
+    if "rules" in payload.model_fields_set:
+        challenge.rules = None if payload.rules is None else payload.rules.model_dump()
 
 
 def _application_counts(db: Session, ids: list[uuid.UUID]) -> dict[uuid.UUID, int]:
@@ -127,3 +133,49 @@ def list_applications(challenge_id: uuid.UUID, db: Session = Depends(get_db)):
             for a, nickname, email in rows
         ],
     }
+
+
+@router.get(
+    "/challenge-runs/{challenge_id}/stamps", response_model=list[AdminChallengeStampOut]
+)
+def list_stamps(challenge_id: uuid.UUID, db: Session = Depends(get_db)):
+    """챌린지 스탬프 전부(러닝 시각순). week가 None이면 운영자의 오픈 전 미리보기 스탬프다.
+
+    응모 추첨 대상은 회차별로 per_week개를 모은 사람이다 — 운영툴이 이 목록으로 센다.
+    """
+    challenge = _load_or_404(db, challenge_id)
+    rules = challenge_stamps.rules_of(challenge)
+    starts = (
+        {
+            p.starts_at: p.index + 1
+            for p in challenge_stamps.schedule(
+                challenge, rules, now=challenge.starts_at, preview=False
+            )
+        }
+        if rules is not None
+        else {}
+    )
+    rows = db.execute(
+        select(ChallengeStamp, User.nickname, User.email)
+        .outerjoin(User, cast(User.id, String) == ChallengeStamp.user_id)
+        .where(ChallengeStamp.challenge_run_id == challenge_id)
+        .order_by(ChallengeStamp.run_started_at)
+    ).all()
+    return [
+        {
+            "id": s.id,
+            "user_id": s.user_id,
+            "nickname": nickname,
+            "email": email,
+            "source": s.source,
+            "run_id": s.run_id,
+            "url": s.url,
+            "run_started_at": s.run_started_at,
+            "run_date": s.run_date,
+            "period_starts_at": s.period_starts_at,
+            "week": starts.get(s.period_starts_at),
+            "distance_meters": s.distance_meters,
+            "created_at": s.created_at,
+        }
+        for s, nickname, email in rows
+    ]

@@ -108,18 +108,10 @@ main {
   background: rgba(255, 255, 255, 0.16);
 }
 
-@media (max-width: 720px) {
-  .with-sidebar {
-    flex-direction: column;
-  }
-
-  /* 좁은 화면에서는 본문 위로 올라가되 항목은 계속 세로로 쌓는다. */
-  .sidebar {
-    width: auto;
-    height: auto;
-    position: static;
-    padding: 12px;
-  }
+/* 상단바 ☰ 버튼과 서랍 배경은 좁은 화면에서만(파일 끝 모바일 규칙). */
+.menu-toggle,
+.sidebar-backdrop {
+  display: none;
 }
 
 h2 {
@@ -1227,4 +1219,120 @@ button.notif-kpi {
 
 button.notif-kpi.active {
   border-color: var(--ink);
+}
+
+/* --- 모바일(핸드폰) ------------------------------------------------------- */
+/* 페이지 코드를 건드리지 않고 공통 요소만 맞춘다. 페이지별 손질은 그 페이지 스타일에서. */
+
+@media (max-width: 720px) {
+  .topbar {
+    gap: 10px;
+    padding: 10px 12px;
+  }
+
+  .topbar h1 {
+    font-size: 15px;
+  }
+
+  .topbar-who {
+    display: none;
+  }
+
+  .topbar .secondary.small {
+    margin-left: auto;
+  }
+
+  .menu-toggle {
+    display: block;
+    background: none;
+    color: var(--ink);
+    border: none;
+    padding: 4px 8px;
+    font-size: 20px;
+    line-height: 1;
+  }
+
+  /* 사이드바는 왼쪽에서 밀려 나오는 서랍. 메뉴를 고르거나 배경을 누르면 닫힌다. */
+  .sidebar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    z-index: 60;
+    width: 240px;
+    height: 100dvh;
+    overflow-y: auto;
+    transform: translateX(-100%);
+    transition: transform 0.2s ease;
+  }
+
+  .sidebar.open {
+    transform: none;
+  }
+
+  .sidebar-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 50;
+    background: rgba(26, 29, 33, 0.45);
+  }
+
+  main {
+    padding: 16px 12px 48px;
+  }
+
+  .card {
+    padding: 14px;
+  }
+
+  /* 열이 많은 표는 표만 좌우로 민다(페이지 전체가 옆으로 밀리지 않게). */
+  table {
+    display: block;
+    max-width: 100%;
+    overflow-x: auto;
+  }
+
+  th {
+    white-space: nowrap;
+  }
+
+  /* iOS Safari는 16px보다 작은 입력칸에 포커스하면 화면을 확대한다. */
+  input,
+  select,
+  textarea {
+    font-size: 16px;
+  }
+
+  button.small {
+    padding: 8px 12px;
+  }
+
+  /* 나란한 입력칸은 자리가 모자라면 아래로 내린다. */
+  .row {
+    flex-wrap: wrap;
+  }
+
+  .row .field {
+    min-width: 160px;
+  }
+
+  /* 모달은 전체 화면. dvh는 iOS 주소창을 뺀 실제 높이. */
+  .modal-overlay {
+    padding: 0;
+  }
+
+  .modal {
+    max-width: none;
+    height: 100dvh;
+    max-height: 100dvh;
+    border: none;
+    border-radius: 0;
+  }
+
+  .modal-head,
+  .modal-body,
+  .modal-foot {
+    padding-left: 14px;
+    padding-right: 14px;
+  }
 }

@@ -632,8 +632,11 @@ class _CourseMapViewState extends State<CourseMapView> {
   /// 선택된 코스의 주차장/화장실 배지를 좌표에 찍는다. 선택이 바뀌면 통째로
   /// 지우고 다시 그린다 — 시설은 코스당 몇 개뿐이라 부분 갱신할 만큼 크지 않다.
   Future<void> _syncFacilityMarkers(kakao.KakaoMapController controller) async {
-    if (identical(_drawnParkings, widget.selectedParkings) &&
-        identical(_drawnRestrooms, widget.selectedRestrooms)) {
+    // 그리는 중에 선택이 바뀌어도 실제로 그린 목록을 기록해야 다음 redraw가 지운다.
+    final parkings = widget.selectedParkings;
+    final restrooms = widget.selectedRestrooms;
+    if (identical(_drawnParkings, parkings) &&
+        identical(_drawnRestrooms, restrooms)) {
       return;
     }
 
@@ -659,24 +662,27 @@ class _CourseMapViewState extends State<CourseMapView> {
       _facilityMarkers.add(poi);
     }
 
-    for (final facility in widget.selectedParkings) {
+    for (final facility in parkings) {
       await place(facility.lat, facility.lng, parkingStyle);
       if (_disposed) return;
     }
-    for (final facility in widget.selectedRestrooms) {
+    for (final facility in restrooms) {
       await place(facility.lat, facility.lng, restroomStyle);
       if (_disposed) return;
     }
 
-    _drawnParkings = widget.selectedParkings;
-    _drawnRestrooms = widget.selectedRestrooms;
+    _drawnParkings = parkings;
+    _drawnRestrooms = restrooms;
   }
 
   /// 협력업체 핀을 찍는다. 핀을 누르면 [CourseMapView.onPartnerTap]으로 알리고, 고른
   /// 업체는 큰 핀으로 강조한다. 목록이나 선택이 바뀌면 통째로 다시 그린다.
   Future<void> _syncPartnerMarkers(kakao.KakaoMapController controller) async {
-    if (identical(_drawnPartners, widget.partners) &&
-        _drawnSelectedPartnerId == widget.selectedPartnerId) {
+    // 그리는 중에 탭이 바뀌어도 실제로 그린 목록을 기록해야 다음 redraw가 지운다.
+    final partners = widget.partners;
+    final selectedId = widget.selectedPartnerId;
+    if (identical(_drawnPartners, partners) &&
+        _drawnSelectedPartnerId == selectedId) {
       return;
     }
 
@@ -688,16 +694,16 @@ class _CourseMapViewState extends State<CourseMapView> {
 
     // 고른 업체를 마지막에 찍어 이웃 핀과 겹쳐도 위에 오게 한다.
     final ordered = [
-      for (final partner in widget.partners)
-        if (partner.id != widget.selectedPartnerId) partner,
-      for (final partner in widget.partners)
-        if (partner.id == widget.selectedPartnerId) partner,
+      for (final partner in partners)
+        if (partner.id != selectedId) partner,
+      for (final partner in partners)
+        if (partner.id == selectedId) partner,
     ];
 
     for (final partner in ordered) {
       final style = await _ensurePartnerStyle(
         partner,
-        selected: partner.id == widget.selectedPartnerId,
+        selected: partner.id == selectedId,
       );
       if (style == null || _disposed) return;
 
@@ -713,8 +719,8 @@ class _CourseMapViewState extends State<CourseMapView> {
       _partnerMarkers.add(poi);
     }
 
-    _drawnPartners = widget.partners;
-    _drawnSelectedPartnerId = widget.selectedPartnerId;
+    _drawnPartners = partners;
+    _drawnSelectedPartnerId = selectedId;
   }
 
   Future<void> _syncMyPosition(kakao.KakaoMapController controller) async {
