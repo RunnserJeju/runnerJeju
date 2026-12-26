@@ -68,6 +68,10 @@ class ChallengeBoard {
     required this.perWeek,
     required this.weeks,
     required this.canCertify,
+    this.kind = ChallengeBoardKind.periods,
+    this.manualCertify = true,
+    this.slotCount,
+    this.courses = const [],
     this.stampImageUrl,
     this.boardImageUrl,
     this.layout,
@@ -75,6 +79,18 @@ class ChallengeBoard {
 
   /// 운영자의 오픈 전 미리보기. 여기서 받은 스탬프는 실제 집계에 안 잡힌다.
   final bool preview;
+
+  /// 진행판 모양. 모르는 값은 회차 × 칸으로 그린다.
+  final ChallengeBoardKind kind;
+
+  /// 거리형: 사용자가 '러닝 인증하기'로 올린다. 코스형은 완주 때 자동이라 false.
+  final bool manualCertify;
+
+  /// [ChallengeBoardKind.slots]의 전체 칸 수. 없으면 받은 만큼만 그린다.
+  final int? slotCount;
+
+  /// [ChallengeBoardKind.courses]의 지정 코스.
+  final List<ChallengeCourse> courses;
   final int minDistanceMeters;
   final int perWeek;
   final String? stampImageUrl;
@@ -92,6 +108,17 @@ class ChallengeBoard {
     preview: json['preview'] as bool? ?? false,
     minDistanceMeters: (json['min_distance_m'] as num).toInt(),
     perWeek: (json['per_week'] as num).toInt(),
+    kind: switch (json['kind']) {
+      'slots' => ChallengeBoardKind.slots,
+      'courses' => ChallengeBoardKind.courses,
+      _ => ChallengeBoardKind.periods,
+    },
+    manualCertify: json['certify'] != 'auto',
+    slotCount: (json['slot_count'] as num?)?.toInt(),
+    courses: [
+      for (final course in json['courses'] as List? ?? const [])
+        ChallengeCourse.fromJson(course as Map<String, dynamic>),
+    ],
     stampImageUrl: json['stamp_image_url'] as String?,
     boardImageUrl: json['board_image_url'] as String?,
     layout: switch (json['board_layout']) {
@@ -106,6 +133,32 @@ class ChallengeBoard {
     ],
     canCertify: json['can_certify'] as bool? ?? false,
   );
+}
+
+/// 진행판 모양: 회차 × 칸, 기간 전체 N칸, 지정 코스 목록.
+enum ChallengeBoardKind { periods, slots, courses }
+
+/// 코스형 진행판의 코스 한 줄.
+class ChallengeCourse {
+  const ChallengeCourse({
+    required this.id,
+    required this.name,
+    required this.completed,
+    this.runDate,
+  });
+
+  final String id;
+  final String name;
+  final bool completed;
+  final DateTime? runDate;
+
+  factory ChallengeCourse.fromJson(Map<String, dynamic> json) =>
+      ChallengeCourse(
+        id: json['id'].toString(),
+        name: json['name'] as String,
+        completed: json['completed'] as bool? ?? false,
+        runDate: DateTime.tryParse(json['run_date'] as String? ?? ''),
+      );
 }
 
 /// 진행판 그림 위 도장 자리. 좌표는 그림 가로·세로 비율(0~1)의 칸 중심이다.
