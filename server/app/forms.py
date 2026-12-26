@@ -156,22 +156,32 @@ class Consent:
     required: bool = True
 
 
+# 운영자가 직접 만든 질문(자유 입력)의 키 접두사. 'custom_1'처럼 쓴다.
+CUSTOM_PREFIX = "custom_"
+CUSTOM_MAX_LENGTH = 200
+
+
 @dataclass(frozen=True)
 class FormSpec:
-    """한 기능이 받는 신청 폼. fields는 FIELDS의 키(모두 필수), consents는 받을 동의."""
+    """한 기능이 받는 신청 폼. fields는 FIELDS의 키 또는 직접 만든 질문 키(모두 필수),
+    custom은 직접 만든 질문 키 → 라벨, consents는 받을 동의."""
 
     fields: tuple[str, ...]
     consents: tuple[Consent, ...]
+    custom: tuple[tuple[str, str], ...] = ()
 
     def __post_init__(self):
-        unknown = [key for key in self.fields if key not in FIELDS]
+        custom = dict(self.custom)
+        unknown = [key for key in self.fields if key not in FIELDS and key not in custom]
         if unknown:
             raise ValueError(f"정의되지 않은 입력 항목: {unknown}")
 
     def to_out(self) -> dict:
-        """앱에 내려주는 폼 정보. 앱은 fields 순서대로 입력 칸을, consents를 동의 칸으로 그린다."""
+        """앱에 내려주는 폼 정보. 앱은 fields 순서대로 입력 칸을, consents를 동의 칸으로 그린다.
+        labels는 직접 만든 질문의 라벨(기본 항목 라벨은 앱에 있다)."""
         return {
             "fields": list(self.fields),
+            "labels": dict(self.custom),
             # 이 폼이 쓰는 항목 중 선택지를 서버가 정하는 것만.
             "options": {key: FIELD_OPTIONS[key] for key in self.fields if key in FIELD_OPTIONS},
             "consents": [
@@ -193,9 +203,17 @@ def validate_answers(spec: FormSpec, answers: dict) -> dict:
     if extra:
         raise FormError("받지 않는 항목이 들어 있어요.")
     result = {}
+    custom = dict(spec.custom)
     for key in spec.fields:
-        check, missing_message = FIELDS[key]
         value = answers.get(key)
+        if key in custom:
+            if not isinstance(value, str) or not value.strip():
+                raise FormError(f"{custom[key]}을(를) 입력해 주세요.")
+            if len(value.strip()) > CUSTOM_MAX_LENGTH:
+                raise FormError(f"{custom[key]}은(는) {CUSTOM_MAX_LENGTH}자 이하로 입력해 주세요.")
+            result[key] = value.strip()
+            continue
+        check, missing_message = FIELDS[key]
         if value is None or (isinstance(value, str) and not value.strip()):
             raise FormError(missing_message)
         result[key] = check(value)
@@ -223,7 +241,10 @@ def build_agreements(spec: FormSpec, agreed: dict[str, int], now: datetime) -> d
 
 # --- 기능별 폼 ---------------------------------------------------------------
 
+# 챌린지 폼 설정(challenge_runs.form)이 비었을 때 받는 항목. NESCL이 받던 그대로다.
 CHALLENGE_RUN_FIELDS = ("name", "phone", "gender", "age", "region")
+# 운영툴에서 고를 수 있는 기본 항목. 거주지(도민/도외)는 지역에 포함되는 개념이라 뺐다.
+CHALLENGE_RUN_CHOICES = CHALLENGE_RUN_FIELDS
 
 CHALLENGE_RUN_FORM = FormSpec(
     fields=CHALLENGE_RUN_FIELDS,
@@ -252,3 +273,18 @@ CHALLENGE_RUN_FORM = FormSpec(
         ),
     ),
 )
+
+
+def challenge_form(config: dict | None) -> FormSpec:
+    """챌린지 하나의 신청 폼. config(challenge_runs.form)가 비면 기본 항목, 동의는 언제나 공용.
+
+    config = {"fields": [키…], "custom": [{"key": "custom_1", "label": "티셔츠 사이즈"}, …]}
+    """
+    if not config:
+        return CHALLENGE_RUN_FORM
+    custom = tuple((c["key"], c["label"]) for c in config.get("custom") or [])
+    return FormSpec(
+        fields=tuple(config.get("fields") or ()),
+        consents=CHALLENGE_RUN_FORM.consents,
+        custom=custom,
+    )

@@ -619,7 +619,7 @@ class EventHistoryItemOut(BaseModel):
     """마이페이지 이벤트 참여 기록 한 줄. 이벤트 종류(type)마다 테이블이 달라 모양만 맞춘다.
     앱은 모르는 type을 건너뛴다 — 종류를 서버에 먼저 더해도 옛 앱이 깨지지 않는다."""
 
-    type: Literal["running_week"]
+    type: Literal["running_week", "challenge_run"]
     id: uuid.UUID
     title: str
     image_url: str | None
@@ -1016,28 +1016,100 @@ class FormOut(BaseModel):
     """공용 신청 폼 정보(app.forms.FormSpec.to_out). 앱은 fields 순서대로 입력 칸을 그린다."""
 
     fields: list[str]
+    # 직접 만든 질문 키 → 라벨. 기본 항목 라벨은 앱에 있다.
+    labels: dict[str, str] = {}
     # 선택지를 서버가 정하는 항목만(region: [{name: 시·도, children: [시·군…]}]).
     options: dict[str, object] = {}
     consents: list[FormConsentOut]
 
 
-class ChallengeRules(BaseModel):
-    """러닝 인증 규칙(challenge_runs.rules). 운영툴에서 숫자만 바꿔 다른 포맷의 챌린지를 연다."""
+class ChallengeFormCustomField(BaseModel):
+    """운영자가 직접 만든 질문(자유 입력, 필수)."""
 
-    # 한 번에 달린 거리(이어달리기로 합친 기록은 합친 거리).
-    min_distance_m: int = Field(default=5000, ge=1, le=100_000)
-    # 하루(KST, 러닝 시작일 기준)에 받을 수 있는 스탬프 수.
-    per_day: int = Field(default=1, ge=1, le=10)
-    # 회차마다 모으는 스탬프 수. 다 모으면 그 회차 응모 — 더는 받지 못한다.
-    per_week: int = Field(default=3, ge=1, le=10)
-    # 회차 길이. starts_at부터 이 날수씩 자른다.
-    period_days: int = Field(default=7, ge=1, le=31)
+    key: str = Field(pattern=r"^custom_[0-9]{1,3}$")
+    label: str = Field(min_length=1, max_length=40)
+
+
+class ChallengeFormConfig(BaseModel):
+    """챌린지 신청 폼 항목(challenge_runs.form). fields는 그릴 순서이고 기본 항목 키와
+    custom의 키를 섞어 쓴다. 동의 문구는 공용이라 여기 없다."""
+
+    fields: list[str] = Field(min_length=1, max_length=20)
+    custom: list[ChallengeFormCustomField] = Field(default_factory=list, max_length=10)
+
+    @model_validator(mode="after")
+    def _known_keys(self):
+        from app.forms import CHALLENGE_RUN_CHOICES
+
+        custom_keys = {c.key for c in self.custom}
+        unknown = [
+            k for k in self.fields if k not in CHALLENGE_RUN_CHOICES and k not in custom_keys
+        ]
+        if unknown:
+            raise ValueError(f"알 수 없는 신청 폼 항목: {unknown}")
+        if len(set(self.fields)) != len(self.fields):
+            raise ValueError("신청 폼 항목이 겹쳐요.")
+        return self
+
+
+class ChallengeGoal(BaseModel):
+    """달성 목표 하나. 범위 안에서 스탬프 count개를 모으면 달성(사람·회차당 한 번)하고 보상을 준다.
+
+    reward_type none은 응모처럼 보상 없이 기록만 남긴다(추첨은 운영툴 CSV로).
+    """
+
+    # 운영툴·CSV에서 부르는 이름(예: "주간 응모").
+    label: str = Field(min_length=1, max_length=50)
+    # period: 회차마다(회차가 없으면 기간 전체), total: 챌린지 전체.
+    scope: Literal["period", "total"]
+    count: int = Field(ge=1, le=100)
+    reward_type: Literal["none", "stamp", "coupon"] = "none"
+    stamp_definition_id: uuid.UUID | None = None
+    coupon_id: uuid.UUID | None = None
+
+    @model_validator(mode="after")
+    def _reward_target(self):
+        if self.reward_type == "stamp" and self.stamp_definition_id is None:
+            raise ValueError("보상 스탬프를 골라 주세요.")
+        if self.reward_type == "coupon" and self.coupon_id is None:
+            raise ValueError("보상 쿠폰을 골라 주세요.")
+        return self
+
+
+class ChallengeRules(BaseModel):
+    """챌린지런 규칙(challenge_runs.rules). 운영툴에서 값만 바꿔 다른 포맷의 챌린지를 연다.
+
+    - distance: 1회 min_distance_m 이상 달린 기록을 사용자가 직접 인증(앱 기록·가민·순토 링크)
+    - course: course_ids 코스를 완주하면 자동 발급, 코스마다 1개
+    제한(per_day·per_week)과 회차(period_days)는 비우면 없다. 옛 행(type 없음)은 거리형이다.
+    """
+
+    type: Literal["distance", "course"] = "distance"
+    # 거리형: 한 번에 달린 거리(이어달리기로 합친 기록은 합친 거리).
+    min_distance_m: int | None = Field(default=5000, ge=1, le=100_000)
+    # 코스형: 지정 코스.
+    course_ids: list[uuid.UUID] = Field(default_factory=list, max_length=100)
+    # 하루(KST, 러닝 시작일 기준) 최대 개수. None이면 제한 없음.
+    per_day: int | None = Field(default=1, ge=1, le=10)
+    # 회차 최대 개수(회차가 없으면 기간 전체). None이면 제한 없음. 이름은 옛 행 호환으로 둔다.
+    per_week: int | None = Field(default=3, ge=1, le=100)
+    # 회차 길이. starts_at부터 이 날수씩 자른다. None이면 회차 없이 기간 전체가 하나.
+    period_days: int | None = Field(default=7, ge=1, le=31)
+    goals: list[ChallengeGoal] = Field(default_factory=list, max_length=10)
     # 진행판 칸에 찍을 도장 그림. 비면 앱 기본 도장.
     stamp_image_url: str | None = Field(default=None, max_length=500)
     # 진행판 배경 그림(회차 줄·빈 칸이 그려진 디자인). 비면 앱이 진행판을 직접 그린다.
     board_image_url: str | None = Field(default=None, max_length=500)
     # 배경 그림 위 칸 자리. 그림이 있을 때만 쓴다.
     board_layout: "ChallengeBoardLayout | None" = None
+
+    @model_validator(mode="after")
+    def _type_fields(self):
+        if self.type == "distance" and self.min_distance_m is None:
+            raise ValueError("거리형은 인증 거리를 정해야 해요.")
+        if self.type == "course" and not self.course_ids:
+            raise ValueError("코스형은 코스를 하나 이상 골라야 해요.")
+        return self
 
 
 class ChallengeBoardLayout(BaseModel):
@@ -1089,8 +1161,17 @@ class ChallengeBoardOut(BaseModel):
 
     # 운영자의 오픈 전 미리보기(회차가 지금부터로 당겨져 있다). 여기서 받은 스탬프는 집계에 안 잡힌다.
     preview: bool
+    # periods: 회차 × 칸, slots: 기간 전체 N칸, courses: 지정 코스 목록.
+    kind: Literal["periods", "slots", "courses"] = "periods"
+    # manual: 사용자가 '러닝 인증하기'로 올린다(거리형), auto: 코스 완주 때 자동(코스형).
+    certify: Literal["manual", "auto"] = "manual"
+    # 코스형이면 0.
     min_distance_m: int
+    # 회차마다 그릴 칸 수.
     per_week: int
+    # slots일 때 전체 칸 수. 없으면 받은 만큼만 그린다.
+    slot_count: int | None = None
+    courses: list["ChallengeCourseOut"] = Field(default_factory=list)
     stamp_image_url: str | None
     # 있으면 앱은 이 그림을 깔고 board_layout 자리에 도장만 찍는다.
     board_image_url: str | None = None
@@ -1098,6 +1179,18 @@ class ChallengeBoardOut(BaseModel):
     weeks: list[ChallengeWeekOut]
     # '러닝 인증하기'를 눌러도 되는가(신청했고, 지금 회차가 있고, 아직 다 안 모았다).
     can_certify: bool
+
+
+class ChallengeCourseOut(BaseModel):
+    """코스형 진행판의 코스 한 줄."""
+
+    id: uuid.UUID
+    name: str
+    completed: bool
+    run_date: date | None = None
+
+
+ChallengeBoardOut.model_rebuild()
 
 
 class CertifiableRunOut(BaseModel):
@@ -1170,6 +1263,8 @@ class ChallengeRunCreate(BaseModel):
     visibility: Visibility = "admin"
     # 비면 신청만 받는 챌린지(러닝 인증 없음).
     rules: ChallengeRules | None = None
+    # 신청 폼 항목. 비면 기본 항목(이름·연락처·성별·나이·지역).
+    form: ChallengeFormConfig | None = None
 
     @field_validator("description", "purchase_url", mode="before")
     @classmethod
@@ -1217,13 +1312,14 @@ class AdminChallengeRunOut(BaseModel):
     is_active: bool
     visibility: Visibility
     rules: ChallengeRules | None = None
+    form: ChallengeFormConfig | None = None
     application_count: int = 0
     created_at: datetime
     updated_at: datetime
 
 
 class AdminChallengeStampOut(BaseModel):
-    """운영툴 스탬프 목록 한 줄. 응모 추첨은 회차별로 per_week개를 모은 사람이다."""
+    """운영툴 스탬프 목록 한 줄."""
 
     id: uuid.UUID
     user_id: str
@@ -1238,7 +1334,26 @@ class AdminChallengeStampOut(BaseModel):
     # 실제 회차 번호(1부터). 운영자의 오픈 전 미리보기 스탬프면 None.
     week: int | None
     distance_meters: float
+    # 코스형이면 완주한 코스 이름.
+    course_name: str | None = None
     created_at: datetime
+
+
+class AdminChallengeParticipantOut(BaseModel):
+    """참가자 한 명의 진행 현황. 순위는 스탬프 수 → 인증 거리 합 순(운영툴 전용)."""
+
+    rank: int
+    user_id: str
+    nickname: str | None
+    email: str | None
+    applied_at: datetime
+    stamp_count: int
+    distance_meters: float
+    # 회차별 스탬프 수(회차 순). 회차가 없으면 한 칸.
+    period_counts: list[int]
+    # 달성한 목표 이름들(회차 목표는 "주간 응모 1회차"처럼).
+    goals: list[str]
+    last_stamp_at: datetime | None
 
 
 class AdminApplicationOut(BaseModel):

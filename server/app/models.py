@@ -724,6 +724,8 @@ class ChallengeRun(Base):
     visibility: Mapped[str] = mapped_column(String(20), default="admin")
     # {"min_distance_m": 5000, "per_day": 1, "per_week": 3, "period_days": 7, ...}
     rules: Mapped[dict | None] = mapped_column(JSONB, default=None)
+    # 신청 폼 항목(schemas.ChallengeFormConfig). 비면 기본 항목(app.forms.CHALLENGE_RUN_FORM).
+    form: Mapped[dict | None] = mapped_column(JSONB, default=None)
 
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
@@ -760,6 +762,15 @@ class ChallengeStamp(Base):
             postgresql_where=text("activity_id IS NOT NULL"),
         ),
         Index("ix_challenge_stamps_challenge_user", "challenge_run_id", "user_id"),
+        # 코스형: 같은 코스로는 한 번.
+        Index(
+            "uq_challenge_stamp_course",
+            "challenge_run_id",
+            "user_id",
+            "course_id",
+            unique=True,
+            postgresql_where=text("course_id IS NOT NULL"),
+        ),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(
@@ -769,8 +780,12 @@ class ChallengeStamp(Base):
         UUID(as_uuid=True), ForeignKey("challenge_runs.id", ondelete="RESTRICT")
     )
     user_id: Mapped[str] = mapped_column(String(100))
-    # 'app' | 'garmin' | 'suunto'
+    # 거리형 'app' | 'garmin' | 'suunto', 코스형 'course'
     source: Mapped[str] = mapped_column(String(20))
+    # 코스형이면 완주한 코스.
+    course_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("courses.id"), default=None
+    )
     run_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("runs.id", ondelete="SET NULL"), default=None
     )
@@ -784,6 +799,45 @@ class ChallengeStamp(Base):
     distance_meters: Mapped[float] = mapped_column(Float)
 
     created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+
+
+class ChallengeGoalAchievement(Base):
+    """챌린지 목표 달성 기록 — (사람, 목표, 회차)당 한 번. 보상(스탬프·쿠폰)은 달성 순간에 주고,
+    나중에 스탬프가 지워져 목표 아래로 내려가도 이 기록과 보상은 그대로 둔다.
+
+    goal_index는 rules.goals 안 순서다. 기간 전체 목표는 period_starts_at에 챌린지 시작 시각을 넣는다.
+    """
+
+    __tablename__ = "challenge_goal_achievements"
+    __table_args__ = (
+        UniqueConstraint(
+            "challenge_run_id",
+            "user_id",
+            "goal_index",
+            "period_starts_at",
+            name="uq_challenge_goal_achievement",
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
+    )
+    challenge_run_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("challenge_runs.id", ondelete="RESTRICT"), index=True
+    )
+    user_id: Mapped[str] = mapped_column(String(100))
+    goal_index: Mapped[int] = mapped_column(Integer)
+    # 달성 당시 목표 이름(규칙이 바뀌어도 CSV에 남게).
+    label: Mapped[str] = mapped_column(String(50))
+    period_starts_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    # 'none' | 'stamp' | 'coupon'. 쿠폰은 추첨이라 낙첨이면 user_coupon_id가 비어 있다.
+    reward_type: Mapped[str] = mapped_column(String(20))
+    user_coupon_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("user_coupons.id", ondelete="SET NULL"), default=None
+    )
+    achieved_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )
 
