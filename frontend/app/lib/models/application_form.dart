@@ -7,11 +7,15 @@ class ApplicationFormSpec {
     required this.fields,
     required this.consents,
     this.regions = const [],
+    this.labels = const {},
   });
 
   /// 입력 항목 키(name, phone, gender, age, region …). 이 순서로 그린다.
   final List<String> fields;
   final List<FormConsent> consents;
+
+  /// 운영자가 직접 만든 질문의 라벨(키 → 라벨). 자유 입력 칸으로 그린다.
+  final Map<String, String> labels;
 
   /// 지역 선택지(region 항목을 받을 때만). 서버 app/forms.REGIONS와 같다.
   final List<RegionOption> regions;
@@ -26,6 +30,10 @@ class ApplicationFormSpec {
           for (final consent in (json['consents'] as List? ?? const []))
             FormConsent.fromJson(consent as Map<String, dynamic>),
         ],
+        labels: {
+          for (final entry in ((json['labels'] as Map?) ?? const {}).entries)
+            entry.key as String: entry.value as String,
+        },
         regions: [
           for (final region
               in ((json['options'] as Map?)?['region'] as List? ?? const []))
@@ -44,7 +52,8 @@ class RegionOption {
   factory RegionOption.fromJson(Map<String, dynamic> json) => RegionOption(
     name: json['name'] as String,
     children: [
-      for (final child in (json['children'] as List? ?? const [])) child as String,
+      for (final child in (json['children'] as List? ?? const []))
+        child as String,
     ],
   );
 }
@@ -77,7 +86,10 @@ class FormConsent {
 
 /// 폼 제출 값. 서버 ApplicationCreate와 같다.
 class ApplicationSubmission {
-  const ApplicationSubmission({required this.answers, required this.agreements});
+  const ApplicationSubmission({
+    required this.answers,
+    required this.agreements,
+  });
 
   /// 항목 키 → 값(문자열 또는 정수).
   final Map<String, Object> answers;

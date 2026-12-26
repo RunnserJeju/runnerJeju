@@ -72,6 +72,9 @@ class _ApplicationFormViewState extends State<ApplicationFormView> {
     super.dispose();
   }
 
+  /// 직접 만든 질문은 서버가 준 라벨, 기본 항목은 앱 라벨.
+  String _labelOf(String key) => widget.spec.labels[key] ?? _labels[key] ?? key;
+
   TextEditingController _controller(String key) =>
       _text.putIfAbsent(key, TextEditingController.new);
 
@@ -150,7 +153,7 @@ class _ApplicationFormViewState extends State<ApplicationFormView> {
           keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
           children: [
             for (final key in widget.spec.fields) ...[
-              _label(_labels[key] ?? key),
+              _label(_labelOf(key)),
               _field(key),
             ],
             for (final consent in widget.spec.consents) ...[
@@ -250,7 +253,7 @@ class _ApplicationFormViewState extends State<ApplicationFormView> {
           validator: (v) => (v ?? '').trim().isEmpty
               ? (key == 'name'
                     ? '이름을 입력해 주세요.'
-                    : '${_labels[key] ?? key}을(를) 입력해 주세요.')
+                    : '${_labelOf(key)}을(를) 입력해 주세요.')
               : null,
         );
     }
