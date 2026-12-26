@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 
@@ -35,16 +37,25 @@ class _StampScreenState extends State<StampScreen> {
   /// 스탬프 종류·내 스탬프·코스를 함께 불러 슬롯 목록으로 합친다.
   /// 순서는 스탬프 종류 순(서버 정렬), 목록에 없는 스탬프(숨긴 종류 등)는 뒤에.
   Future<List<_StampSlot>> _buildSlots({bool refresh = false}) async {
-    final definitionsFuture = Services.instance.stamp.loadDefinitions(
-      refresh: refresh,
-    );
-    final stampsFuture = Services.instance.stamp.loadMyStamps();
-    final coursesFuture = Services.instance.course.loadCourses(
-      refresh: refresh,
-    );
-    final definitions = await definitionsFuture;
-    final stamps = await stampsFuture;
-    final courses = await coursesFuture;
+    // 한 번에 기다려야 앞이 실패해도 뒤 Future 에러가 처리 안 된 예외로 새지 않는다.
+    // 화면 문구는 그대로 두려고 첫 에러(AppException)를 다시 던진다.
+    final List<StampDefinition> definitions;
+    final List<RunStamp> stamps;
+    final List<RunningCourse> courses;
+    try {
+      (definitions, stamps, courses) = await (
+        Services.instance.stamp.loadDefinitions(refresh: refresh),
+        Services.instance.stamp.loadMyStamps(),
+        Services.instance.course.loadCourses(refresh: refresh),
+      ).wait;
+    } on ParallelWaitError<
+      dynamic,
+      (AsyncError?, AsyncError?, AsyncError?)
+    > catch (e) {
+      final (a, b, c) = e.errors;
+      final first = (a ?? b ?? c)!;
+      Error.throwWithStackTrace(first.error, first.stackTrace);
+    }
 
     final byDefinition = {for (final s in stamps) s.definitionId: s};
     final courseById = {for (final c in courses) c.id: c};
