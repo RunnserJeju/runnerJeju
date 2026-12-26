@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app import coupon_rules, running_week, stamp_rules
+from app import challenge_stamps, coupon_rules, running_week, stamp_rules
 from app import verification as verification_logic
 from app.db import get_db
 from app.deps import current_user_id
@@ -221,6 +221,14 @@ def verify_run(db: Session, user_id: str, run: Run, course: Course) -> Verificat
         # 코스 스탬프는 상시, 쿠폰·빙고는 러닝위크일 때만(running_week가 판단).
         stamp_rules.on_course_completed(db, user_id, course.id, run.id)
         running_week.on_course_completed(db, user_id, course.id, run.id)
+        challenge_stamps.on_course_completed(
+            db,
+            user_id,
+            course.id,
+            started_at=run.started_at,
+            distance_meters=run.distance_meters,
+            run_id=run.id,
+        )
 
     return record
 

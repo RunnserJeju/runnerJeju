@@ -691,17 +691,40 @@ export interface ChallengeRun {
   visibility: CourseVisibility
   /** 러닝 인증 규칙. null이면 신청만 받는 챌린지. */
   rules: ChallengeRules | null
+  /** 신청 폼 항목. null이면 기본 항목(이름·연락처·성별·나이·지역). */
+  form: ChallengeFormConfig | null
   application_count: number
   created_at: string
   updated_at: string
 }
 
-/** 러닝 인증 규칙(서버 ChallengeRules). 회차는 진행 시작부터 period_days일씩 자른다. */
+/** 신청 폼 항목(서버 ChallengeFormConfig). fields는 그릴 순서, custom은 직접 만든 질문. */
+export interface ChallengeFormConfig {
+  fields: string[]
+  custom: { key: string; label: string }[]
+}
+
+/** 달성 목표(서버 ChallengeGoal). 범위 안 스탬프 count개면 달성, 사람·회차당 한 번 보상. */
+export interface ChallengeGoal {
+  label: string
+  /** period: 회차마다(회차가 없으면 기간 전체), total: 챌린지 전체 */
+  scope: 'period' | 'total'
+  count: number
+  reward_type: 'none' | 'stamp' | 'coupon'
+  stamp_definition_id: string | null
+  coupon_id: string | null
+}
+
+/** 챌린지런 규칙(서버 ChallengeRules). 제한·회차는 null이면 없다. */
 export interface ChallengeRules {
-  min_distance_m: number
-  per_day: number
-  per_week: number
-  period_days: number
+  type: 'distance' | 'course'
+  min_distance_m: number | null
+  course_ids: string[]
+  per_day: number | null
+  per_week: number | null
+  period_days: number | null
+  goals: ChallengeGoal[]
+  /** 그림 두 개는 업로드 API로만 바꾼다(설정 저장은 저장된 값을 지킨다). */
   stamp_image_url: string | null
   board_image_url?: string | null
   /** 진행판 그림 위 칸 자리(비율). 비면 서버 기본값(NESCL 진행판 그림). */
@@ -719,7 +742,7 @@ export interface ChallengeStampRow {
   user_id: string
   nickname: string | null
   email: string | null
-  /** app | garmin | suunto */
+  /** app | garmin | suunto | course */
   source: string
   run_id: string | null
   url: string | null
@@ -728,7 +751,22 @@ export interface ChallengeStampRow {
   period_starts_at: string
   week: number | null
   distance_meters: number
+  course_name: string | null
   created_at: string
+}
+
+/** 참가자 진행 현황(서버 AdminChallengeParticipantOut). 순위 = 스탬프 수 → 인증 거리 합. */
+export interface ChallengeParticipant {
+  rank: number
+  user_id: string
+  nickname: string | null
+  email: string | null
+  applied_at: string
+  stamp_count: number
+  distance_meters: number
+  period_counts: number[]
+  goals: string[]
+  last_stamp_at: string | null
 }
 
 export interface ChallengeRunPayload {
@@ -741,11 +779,16 @@ export interface ChallengeRunPayload {
   ends_at: string
   is_active: boolean
   visibility: CourseVisibility
+  /** 보내면 바꾸고, 빼면 저장된 규칙을 그대로 둔다. null이면 신청만 받는 챌린지. */
+  rules?: ChallengeRules | null
+  form?: ChallengeFormConfig | null
 }
 
 /** 공용 신청 폼 정보. fields는 answers의 키 순서(CSV 열 순서)다. */
 export interface ApplicationForm {
   fields: string[]
+  /** 직접 만든 질문 키 → 라벨. */
+  labels?: Record<string, string>
   consents: { key: string; version: number; title: string; text: string; required: boolean }[]
 }
 
@@ -789,6 +832,43 @@ export function listChallengeRunApplications(
 
 export function listChallengeStamps(id: string): Promise<ChallengeStampRow[]> {
   return request(`/admin/challenge-runs/${id}/stamps`)
+}
+
+export function deleteChallengeStamp(id: string, stampId: string): Promise<void> {
+  return request(`/admin/challenge-runs/${id}/stamps/${stampId}`, { method: 'DELETE' })
+}
+
+export function listChallengeParticipants(id: string): Promise<ChallengeParticipant[]> {
+  return request(`/admin/challenge-runs/${id}/participants`)
+}
+
+/** 진행판 배경(board)·도장(stamp) 그림 올리기(교체 포함). 규칙이 있는 챌린지만. */
+export function uploadChallengeImage(
+  id: string,
+  kind: 'board' | 'stamp',
+  file: File,
+): Promise<ChallengeRun> {
+  const form = new FormData()
+  form.set('file', file)
+  return request(`/admin/challenge-runs/${id}/images/${kind}`, { method: 'PUT', body: form })
+}
+
+export type ChallengeBoardLayout = NonNullable<ChallengeRules['board_layout']>
+
+/** 진행판 그림 위 칸 자리 저장. null이면 기본값(NESCL 진행판 그림)으로 돌아간다. */
+export function setChallengeBoardLayout(
+  id: string,
+  layout: ChallengeBoardLayout | null,
+): Promise<ChallengeRun> {
+  return request(`/admin/challenge-runs/${id}/board-layout`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(layout),
+  })
+}
+
+export function deleteChallengeImage(id: string, kind: 'board' | 'stamp'): Promise<ChallengeRun> {
+  return request(`/admin/challenge-runs/${id}/images/${kind}`, { method: 'DELETE' })
 }
 
 

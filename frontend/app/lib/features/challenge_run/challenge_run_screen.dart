@@ -127,7 +127,10 @@ class _ChallengeRunScreenState extends State<ChallengeRunScreen> {
             const SizedBox(height: 10),
           ],
           ChallengeBoardView(board: board),
-          if (challenge.applied) ...[
+          if (!board.manualCertify) ...[
+            const SizedBox(height: 10),
+            const Text('지정 코스를 완주하면 스탬프가 자동으로 찍혀요.', style: AppText.bodySubtle),
+          ] else if (challenge.applied) ...[
             const SizedBox(height: 12),
             FilledButton(
               onPressed: board.canCertify ? () => _certify(challenge) : null,

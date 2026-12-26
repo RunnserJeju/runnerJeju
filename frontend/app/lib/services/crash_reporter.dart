@@ -9,6 +9,7 @@ import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 
 import '../api/crash_api.dart';
+import '../exceptions/app_exception.dart';
 import '../utils/uuid.dart';
 import 'run_tracker.dart';
 import 'user_log_service.dart';
@@ -125,7 +126,11 @@ class CrashReporter {
         _seenDartErrors.length > _maxDartErrorsPerSession) {
       return;
     }
-    final summary = '${error.runtimeType}: $error';
+    // 릴리스에선 AppException.toString()에 원인이 빠지므로 직접 붙인다(401 등 구분용).
+    final cause = error is AppException ? describeCause(error.cause) : null;
+    final summary =
+        '${error.runtimeType}: ${error is AppException ? error.message : error}'
+        '${cause == null ? '' : ' ← $cause'}';
     final meta = <String, Object?>{
       'id': newUuidV4(),
       'kind': 'dart_error',

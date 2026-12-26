@@ -2,7 +2,7 @@ import '../../exceptions/app_exception.dart';
 import '../../network/api_client.dart';
 
 /// 이벤트 종류. 서버가 모르는 종류를 먼저 보내도 앱은 그 줄을 건너뛴다.
-enum EventHistoryType { runningWeek }
+enum EventHistoryType { runningWeek, challengeRun }
 
 /// 마이페이지 이벤트 참여 기록 한 줄. 서버 EventHistoryItemOut과 같다.
 class EventHistoryItem {
@@ -25,10 +25,13 @@ class EventHistoryItem {
   final DateTime? endsAt;
   final bool ended;
 
-  /// 카드 한 줄 요약(러닝위크: "3줄 완성 · 18/25칸").
+  /// 카드 한 줄 요약(러닝위크: "3줄 완성 · 18/25칸", 챌린지런: "스탬프 5개").
   final String? summary;
 
-  static const _types = {'running_week': EventHistoryType.runningWeek};
+  static const _types = {
+    'running_week': EventHistoryType.runningWeek,
+    'challenge_run': EventHistoryType.challengeRun,
+  };
 
   /// 모르는 종류면 null.
   static EventHistoryItem? tryParse(Map<String, dynamic> json) {

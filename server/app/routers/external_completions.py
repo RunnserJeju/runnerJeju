@@ -13,7 +13,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app import completions, external_run, running_week, stamp_rules
+from app import challenge_stamps, completions, external_run, running_week, stamp_rules
 from app import verification as verification_logic
 from app.db import get_db
 from app.deps import current_user_id
@@ -93,6 +93,13 @@ def create_external_completion(
     before = _owned(db, user_id)
     stamp_rules.on_course_completed(db, user_id, course.id, None)
     running_week.on_course_completed(db, user_id, course.id, None)
+    challenge_stamps.on_course_completed(
+        db,
+        user_id,
+        course.id,
+        started_at=run.started_at,
+        distance_meters=run.distance_meters,
+    )
     try:
         db.commit()
     except IntegrityError:

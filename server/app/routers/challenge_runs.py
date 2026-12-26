@@ -1,6 +1,6 @@
 """챌린지런 — 앱용 조회·참가 신청 API. 운영툴은 app.admin.challenge_runs에 있다.
 
-신청 폼은 공용 폼(app.forms.CHALLENGE_RUN_FORM)이다. 러닝 인증(챌린지 스탬프)은
+신청 폼은 챌린지마다 고른 항목(challenge_runs.form, 비면 공용 기본 항목)이다. 러닝 인증(챌린지 스탬프)은
 app.challenge_stamps가 판정하고, 여기서는 받고 돌려주기만 한다.
 """
 
@@ -27,7 +27,8 @@ from app.schemas import (
 logger = logging.getLogger(__name__)
 router = APIRouter(tags=["challenge-runs"])
 
-FORM = forms.CHALLENGE_RUN_FORM
+def form_of(challenge: ChallengeRun) -> forms.FormSpec:
+    return forms.challenge_form(challenge.form)
 
 # 신청 정보 보관 기간. 동의 문구(app.forms)와 같아야 한다. 지난 행은 운영자가 직접 지운다.
 APPLICATION_RETENTION = timedelta(days=365)
@@ -61,7 +62,9 @@ def applied(db: Session, challenge_id: uuid.UUID, user_id: str) -> bool:
     )
 
 
-def _to_out(db: Session, challenge: ChallengeRun, user_id: str, *, is_admin: bool) -> dict:
+def _to_out(
+    db: Session, challenge: ChallengeRun, user_id: str, *, is_admin: bool, history: bool = False
+) -> dict:
     has_applied = applied(db, challenge.id, user_id)
     return {
         "id": challenge.id,
@@ -75,9 +78,14 @@ def _to_out(db: Session, challenge: ChallengeRun, user_id: str, *, is_admin: boo
         "can_apply": is_accepting(challenge, datetime.now(timezone.utc)),
         # 신청한 사람만 받는 링크라 앱에서 숨기는 것으로는 부족하다 — 응답에서 뺀다.
         "purchase_url": challenge.purchase_url if has_applied else None,
-        "form": FORM.to_out(),
+        "form": form_of(challenge).to_out(),
         "board": challenge_stamps.board(
-            db, challenge, user_id, is_admin=is_admin, now=datetime.now(timezone.utc)
+            db,
+            challenge,
+            user_id,
+            is_admin=is_admin,
+            now=datetime.now(timezone.utc),
+            history=history,
         ),
     }
 
@@ -132,8 +140,9 @@ def apply(
     if not is_accepting(challenge, now):
         raise HTTPException(status_code=409, detail="신청 기간이 끝났어요.")
     try:
-        answers = forms.validate_answers(FORM, payload.answers)
-        agreements = forms.build_agreements(FORM, payload.agreements, now)
+        form = form_of(challenge)
+        answers = forms.validate_answers(form, payload.answers)
+        agreements = forms.build_agreements(form, payload.agreements, now)
     except forms.FormError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from None
     except forms.ConsentMismatch:
@@ -194,6 +203,10 @@ def certify(
     """
     challenge = _load_visible_or_404(db, challenge_id, is_admin=is_admin)
     now = datetime.now(timezone.utc)
+    rules = challenge_stamps.rules_of(challenge)
+    if rules is not None and rules.type != challenge_stamps.DISTANCE:
+        # 링크를 받아 오기 전에 거른다(코스형은 완주 때 자동으로 찍힌다).
+        raise HTTPException(status_code=409, detail="코스를 완주하면 스탬프가 자동으로 찍혀요.")
     try:
         if payload.run_id is not None:
             run = db.get(Run, payload.run_id)
@@ -252,3 +265,18 @@ def certify(
         raise HTTPException(status_code=409, detail="이미 인증한 기록이에요.") from None
 
     return _to_out(db, challenge, user_id, is_admin=is_admin)
+
+
+@router.get("/challenge-runs/{challenge_id}/my-board", response_model=ChallengeRunOut)
+def get_my_board(
+    challenge_id: uuid.UUID,
+    db: Session = Depends(get_db),
+    user_id: str = Depends(current_user_id),
+    is_admin: bool = Depends(current_user_is_admin),
+):
+    """참가한 챌린지의 내 진행판(마이페이지 이벤트 참여 기록). 노출 기간과 상관없이 참가자만.
+    인증 버튼은 꺼서 준다."""
+    challenge = db.get(ChallengeRun, challenge_id)
+    if challenge is None or not applied(db, challenge_id, user_id):
+        raise HTTPException(status_code=404, detail="참가한 챌린지가 아니에요.")
+    return _to_out(db, challenge, user_id, is_admin=is_admin, history=True)

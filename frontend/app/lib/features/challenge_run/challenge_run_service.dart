@@ -30,6 +30,16 @@ class ChallengeRunService {
     }
   }
 
+  /// 참가한 챌린지의 내 진행판(마이페이지 이벤트 참여 기록). 노출 기간과 상관없이 참가자만.
+  Future<ChallengeRun> loadMyBoard(String id) async {
+    try {
+      final response = await _client.dio.get('/challenge-runs/$id/my-board');
+      return ChallengeRun.fromJson(response.data as Map<String, dynamic>);
+    } catch (e) {
+      throw AppException('챌린지 기록을 불러오지 못했어요.', e);
+    }
+  }
+
   /// 참가 신청. 성공하면 구매 링크가 담긴 챌린지를 돌려준다.
   Future<ChallengeRun> apply(
     String id,

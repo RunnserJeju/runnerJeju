@@ -10,7 +10,7 @@ from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
 from sqlalchemy import String, cast, func, or_, select
 from sqlalchemy.orm import Session
 
-from app import bingo, completions, running_week, stamp_rules, storage
+from app import bingo, challenge_stamps, completions, running_week, stamp_rules, storage
 from app.admin import audit
 from app.admin.auth import require_admin_session
 from app.db import get_db
@@ -324,6 +324,14 @@ def complete_course(
     stamps_before, coupons_before = stamp_ids(), coupon_ids()
     stamp_rules.on_course_completed(db, user_id, payload.course_id, None)
     running_week.on_course_completed(db, user_id, payload.course_id, None, week=week)
+    # 러닝 없는 인정이라 인정한 지금을 러닝 시각으로, 코스 길이를 거리로 넣는다.
+    challenge_stamps.on_course_completed(
+        db,
+        user_id,
+        course.id,
+        started_at=None,
+        distance_meters=(course.distance_km or 0) * 1000,
+    )
     # 러닝 없는 완주라 여기 남겨야 완주 코스로 잡힌다(app/completions.py).
     if not completions.is_completed(db, user_id, course.id):
         db.add(

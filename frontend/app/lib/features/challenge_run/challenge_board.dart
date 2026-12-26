@@ -20,6 +20,14 @@ class ChallengeBoardView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    switch (board.kind) {
+      case ChallengeBoardKind.courses:
+        return _CourseBoard(board: board);
+      case ChallengeBoardKind.slots:
+        return _SlotBoard(board: board);
+      case ChallengeBoardKind.periods:
+        break;
+    }
     final image = board.boardImageUrl;
     final layout = board.layout;
     if (image != null && layout != null) {
@@ -37,6 +45,114 @@ class ChallengeBoardView extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.only(bottom: 8),
               child: _WeekRow(week: week, board: board),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// 기간 전체 N칸(회차 없는 거리형). 칸 수를 모르면 받은 만큼만.
+class _SlotBoard extends StatelessWidget {
+  const _SlotBoard({required this.board});
+
+  final ChallengeBoard board;
+
+  @override
+  Widget build(BuildContext context) {
+    final stamps = [for (final week in board.weeks) ...week.stamps];
+    final total = board.slotCount ?? stamps.length;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      decoration: const BoxDecoration(
+        color: ChallengeBoardView._background,
+        borderRadius: AppRadius.lg,
+      ),
+      child: total == 0
+          ? const Padding(
+              padding: EdgeInsets.symmetric(vertical: 24),
+              child: Text(
+                '아직 받은 스탬프가 없어요',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: Colors.white70, fontSize: 14),
+              ),
+            )
+          : Wrap(
+              alignment: WrapAlignment.center,
+              spacing: 14,
+              runSpacing: 10,
+              children: [
+                for (var i = 0; i < total; i++)
+                  _Slot(
+                    stamp: i < stamps.length ? stamps[i] : null,
+                    imageUrl: board.stampImageUrl,
+                  ),
+              ],
+            ),
+    );
+  }
+}
+
+/// 코스형: 지정 코스 목록과 완주 표시. 완주하면 스탬프가 자동으로 찍힌다.
+class _CourseBoard extends StatelessWidget {
+  const _CourseBoard({required this.board});
+
+  final ChallengeBoard board;
+
+  @override
+  Widget build(BuildContext context) {
+    final done = board.courses.where((c) => c.completed).length;
+    return Container(
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
+      decoration: const BoxDecoration(
+        color: ChallengeBoardView._background,
+        borderRadius: AppRadius.lg,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            '완주 $done / ${board.courses.length}',
+            style: const TextStyle(
+              color: ChallengeBoardView._label,
+              fontSize: 15,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          const SizedBox(height: 8),
+          for (final course in board.courses)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 6),
+              child: Row(
+                children: [
+                  SizedBox.square(
+                    dimension: 34,
+                    child: course.completed
+                        ? _StampImage(url: board.stampImageUrl)
+                        : const _EmptyStamp(),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      course.name,
+                      style: TextStyle(
+                        color: course.completed ? Colors.white : Colors.white70,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                  if (course.runDate case final date?)
+                    Text(
+                      _md(date),
+                      style: const TextStyle(
+                        color: Colors.white54,
+                        fontSize: 12,
+                      ),
+                    ),
+                ],
+              ),
             ),
         ],
       ),

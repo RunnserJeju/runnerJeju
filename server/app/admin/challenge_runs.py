@@ -1,28 +1,36 @@
-"""운영자 전용 챌린지런 API — 목록/등록/수정 + 신청자 목록 + 챌린지 스탬프 목록(조회).
+"""운영자 전용 챌린지런 API — 목록/등록/수정(규칙 포함) + 진행판 그림 + 신청자 목록 +
+참가자 현황(순위) + 챌린지 스탬프 목록·삭제.
 앱 조회·신청·인증은 app.routers.challenge_runs에 있다.
 
 삭제는 없다 — 신청(개인정보 기록)이 걸려 있을 수 있어 is_active로 끈다.
 """
 
 import uuid
+from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from sqlalchemy import String, cast, func, select
 from sqlalchemy.orm import Session
 
-from app import challenge_stamps
+from app import challenge_stamps, storage
+from app.admin.images import read_image_or_raise
 from app.db import get_db
-from app.models import ChallengeRun, ChallengeRunApplication, ChallengeStamp, User
-from app.routers.challenge_runs import FORM
+from app.models import ChallengeRun, ChallengeRunApplication, ChallengeStamp, Course, User
+from app.routers.challenge_runs import form_of
 from app.schemas import (
     AdminApplicationListOut,
+    AdminChallengeParticipantOut,
     AdminChallengeRunOut,
     AdminChallengeStampOut,
+    ChallengeBoardLayout,
     ChallengeRunCreate,
     ChallengeRunUpdate,
 )
 
 router = APIRouter(tags=["challenge-runs"])
+
+# 업로드 종류 → rules 안의 키. 그림은 업로드 API만 바꾼다(설정 저장은 저장된 값을 지킨다).
+_IMAGE_KEYS = {"board": "board_image_url", "stamp": "stamp_image_url"}
 
 
 def _load_or_404(db: Session, challenge_id: uuid.UUID) -> ChallengeRun:
@@ -42,10 +50,20 @@ def _apply(challenge: ChallengeRun, payload: ChallengeRunCreate) -> None:
     challenge.ends_at = payload.ends_at
     challenge.is_active = payload.is_active
     challenge.visibility = payload.visibility
-    # 운영툴 화면은 아직 규칙을 다루지 않아 rules를 안 보낸다. 보낸 경우에만 바꾼다
-    # (규칙·그림 편집 화면은 공용으로 뺄 범위를 정한 뒤 붙인다).
+    # rules를 보낸 경우에만 바꾼다. 그림·칸 자리는 저장된 값을 지킨다(그림은 업로드 API가,
+    # 칸 자리는 운영툴에 칸이 없어 비어 온다).
+    if "form" in payload.model_fields_set:
+        challenge.form = None if payload.form is None else payload.form.model_dump()
     if "rules" in payload.model_fields_set:
-        challenge.rules = None if payload.rules is None else payload.rules.model_dump()
+        if payload.rules is None:
+            challenge.rules = None
+        else:
+            stored = challenge.rules or {}
+            rules = payload.rules.model_dump(mode="json")
+            rules.update({k: stored.get(k) for k in _IMAGE_KEYS.values()})
+            if rules.get("board_layout") is None:
+                rules["board_layout"] = stored.get("board_layout")
+            challenge.rules = rules
 
 
 def _application_counts(db: Session, ids: list[uuid.UUID]) -> dict[uuid.UUID, int]:
@@ -110,7 +128,7 @@ def list_applications(challenge_id: uuid.UUID, db: Session = Depends(get_db)):
     user_id는 users.id의 FK가 아니라 토큰 sub 문자열이라 캐스트해서 outer join한다
     (탈퇴해 행이 없으면 닉네임·이메일은 None). form으로 answers 항목 순서를 알려준다.
     """
-    _load_or_404(db, challenge_id)
+    challenge = _load_or_404(db, challenge_id)
     rows = db.execute(
         select(ChallengeRunApplication, User.nickname, User.email)
         .outerjoin(User, cast(User.id, String) == ChallengeRunApplication.user_id)
@@ -118,7 +136,7 @@ def list_applications(challenge_id: uuid.UUID, db: Session = Depends(get_db)):
         .order_by(ChallengeRunApplication.created_at)
     ).all()
     return {
-        "form": FORM.to_out(),
+        "form": form_of(challenge).to_out(),
         "applications": [
             {
                 "id": a.id,
@@ -141,7 +159,7 @@ def list_applications(challenge_id: uuid.UUID, db: Session = Depends(get_db)):
 def list_stamps(challenge_id: uuid.UUID, db: Session = Depends(get_db)):
     """챌린지 스탬프 전부(러닝 시각순). week가 None이면 운영자의 오픈 전 미리보기 스탬프다.
 
-    응모 추첨 대상은 회차별로 per_week개를 모은 사람이다 — 운영툴이 이 목록으로 센다.
+    참가자별 집계·순위는 /participants가 맡는다.
     """
     challenge = _load_or_404(db, challenge_id)
     rules = challenge_stamps.rules_of(challenge)
@@ -156,8 +174,9 @@ def list_stamps(challenge_id: uuid.UUID, db: Session = Depends(get_db)):
         else {}
     )
     rows = db.execute(
-        select(ChallengeStamp, User.nickname, User.email)
+        select(ChallengeStamp, User.nickname, User.email, Course.name)
         .outerjoin(User, cast(User.id, String) == ChallengeStamp.user_id)
+        .outerjoin(Course, Course.id == ChallengeStamp.course_id)
         .where(ChallengeStamp.challenge_run_id == challenge_id)
         .order_by(ChallengeStamp.run_started_at)
     ).all()
@@ -175,7 +194,98 @@ def list_stamps(challenge_id: uuid.UUID, db: Session = Depends(get_db)):
             "period_starts_at": s.period_starts_at,
             "week": starts.get(s.period_starts_at),
             "distance_meters": s.distance_meters,
+            "course_name": course_name,
             "created_at": s.created_at,
         }
-        for s, nickname, email in rows
+        for s, nickname, email, course_name in rows
     ]
+
+
+@router.get(
+    "/challenge-runs/{challenge_id}/participants",
+    response_model=list[AdminChallengeParticipantOut],
+)
+def list_participants(challenge_id: uuid.UUID, db: Session = Depends(get_db)):
+    """참가자(신청자) 진행 현황, 순위순 — 스탬프 수 → 인증 거리 합. 미리보기 스탬프는 뺀다."""
+    return challenge_stamps.participants(db, _load_or_404(db, challenge_id))
+
+
+@router.delete("/challenge-runs/{challenge_id}/stamps/{stamp_id}", status_code=204)
+def delete_stamp(challenge_id: uuid.UUID, stamp_id: uuid.UUID, db: Session = Depends(get_db)):
+    """스탬프 하나를 지운다(잘못 인증된 것, 오픈 전 테스트 스탬프 정리). 이미 준 목표 보상은 그대로."""
+    stamp = db.get(ChallengeStamp, stamp_id)
+    if stamp is None or stamp.challenge_run_id != challenge_id:
+        raise HTTPException(status_code=404, detail="스탬프를 찾을 수 없어요.")
+    db.delete(stamp)
+    db.commit()
+
+
+@router.put("/challenge-runs/{challenge_id}/images/{kind}", response_model=AdminChallengeRunOut)
+def set_image(
+    challenge_id: uuid.UUID,
+    kind: Literal["board", "stamp"],
+    file: UploadFile = File(..., description="진행판 배경(board) 또는 도장(stamp) 그림"),
+    db: Session = Depends(get_db),
+):
+    """진행판 그림을 올린다(교체 포함). 규칙이 있는 챌린지만. 옛 파일은 새로 올린 뒤 지운다."""
+    challenge = _load_or_404(db, challenge_id)
+    if challenge.rules is None:
+        raise HTTPException(status_code=409, detail="챌린지 규칙을 먼저 저장해 주세요.")
+    content, extension = read_image_or_raise(file)
+    try:
+        new_url = storage.upload_image(
+            content,
+            content_type=file.content_type,
+            extension=extension,
+            bucket=storage.SUPABASE_STORAGE_BUCKET,
+        )
+    except storage.StorageUploadError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+    key = _IMAGE_KEYS[kind]
+    old_url = challenge.rules.get(key)
+    # JSONB는 제자리 수정을 감지하지 못하므로 새 dict를 대입한다.
+    challenge.rules = {**challenge.rules, key: new_url}
+    db.commit()
+    db.refresh(challenge)
+    if old_url:
+        storage.delete_image(old_url, bucket=storage.SUPABASE_STORAGE_BUCKET)
+    return _to_out(db, challenge)
+
+
+@router.delete(
+    "/challenge-runs/{challenge_id}/images/{kind}", response_model=AdminChallengeRunOut
+)
+def delete_image(
+    challenge_id: uuid.UUID, kind: Literal["board", "stamp"], db: Session = Depends(get_db)
+):
+    challenge = _load_or_404(db, challenge_id)
+    key = _IMAGE_KEYS[kind]
+    old_url = (challenge.rules or {}).get(key)
+    if old_url:
+        challenge.rules = {**challenge.rules, key: None}
+        db.commit()
+        db.refresh(challenge)
+        storage.delete_image(old_url, bucket=storage.SUPABASE_STORAGE_BUCKET)
+    return _to_out(db, challenge)
+
+
+@router.put(
+    "/challenge-runs/{challenge_id}/board-layout", response_model=AdminChallengeRunOut
+)
+def set_board_layout(
+    challenge_id: uuid.UUID,
+    payload: ChallengeBoardLayout | None = None,
+    db: Session = Depends(get_db),
+):
+    """진행판 그림 위 칸 자리(운영툴 미리보기에서 맞춘 값). 비우면 기본값(NESCL 그림)으로 돌아간다."""
+    challenge = _load_or_404(db, challenge_id)
+    if challenge.rules is None:
+        raise HTTPException(status_code=409, detail="챌린지 규칙을 먼저 저장해 주세요.")
+    challenge.rules = {
+        **challenge.rules,
+        "board_layout": None if payload is None else payload.model_dump(),
+    }
+    db.commit()
+    db.refresh(challenge)
+    return _to_out(db, challenge)

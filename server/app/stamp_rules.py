@@ -57,7 +57,7 @@ def on_course_completed(
     """완주 인증이 통과했을 때. 이 코스를 조건으로 가진 스탬프를 발급한다.
     run_id가 None이면 운영자가 러닝 없이 완주로 인정한 것."""
     for definition in course_stamp_definitions(db, course_id):
-        _grant(db, user_id, definition, run_id=run_id)
+        grant(db, user_id, definition, run_id=run_id)
 
 
 def running_week_course_definitions(
@@ -81,7 +81,7 @@ def on_running_week_course_completed(
     기간 판단은 부르는 쪽(app.running_week)이 한다."""
     for definition in running_week_course_definitions(db, week_id):
         if definition.is_active and definition.condition_params["course_id"] == str(course_id):
-            _grant(db, user_id, definition, run_id=run_id)
+            grant(db, user_id, definition, run_id=run_id)
 
 
 def bingo_line_definitions(db: Session, week_id: uuid.UUID) -> list[StampDefinition]:
@@ -103,12 +103,13 @@ def on_bingo_progress(
     두 줄이 생겨도 사이 단계를 건너뛰지 않는다."""
     for definition in bingo_line_definitions(db, week_id):
         if definition.is_active and int(definition.condition_params["lines"]) <= lines:
-            _grant(db, user_id, definition, run_id=run_id)
+            grant(db, user_id, definition, run_id=run_id)
 
 
-def _grant(
+def grant(
     db: Session, user_id: str, definition: StampDefinition, *, run_id: uuid.UUID | None
 ) -> None:
+    """이 스탬프를 준다. 이미 있으면 아무것도 안 한다(챌린지 목표 보상도 쓴다)."""
     existing = db.execute(
         select(Stamp.id).where(
             Stamp.user_id == user_id, Stamp.stamp_definition_id == definition.id
